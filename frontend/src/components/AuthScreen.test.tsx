@@ -4,7 +4,7 @@ import { AuthScreen } from "./AuthScreen";
 describe("AuthScreen", () => {
   it("renders demo button when demoEnabled is true", () => {
     render(<AuthScreen demoEnabled={true} onAuthenticated={vi.fn()} />);
-    expect(screen.getByText("SubSplit Tracker")).toBeInTheDocument();
+    expect(screen.getByText("ShareTab")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Load Viva Demo Workspace/i })).toBeInTheDocument();
   });
 

@@ -54,8 +54,8 @@ export function AuthScreen({ demoEnabled, onAuthenticated }: AuthScreenProps) {
             <Wallet className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-slate-900">SubSplit Tracker</h1>
-            <p className="text-xs text-slate-500">Subscriptions &amp; Group Bill Splitter (SE-222L)</p>
+            <h1 className="text-xl font-bold text-slate-900">ShareTab</h1>
+            <p className="text-xs text-slate-500">Personal Subscription &amp; Bill Splitter Tracker (SE-222L)</p>
           </div>
         </div>
 

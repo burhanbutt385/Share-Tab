@@ -162,8 +162,8 @@ export function App() {
               <Wallet className="w-5 h-5" />
             </div>
             <div>
-              <div className="font-bold text-slate-900 leading-tight">SubSplit Tracker</div>
-              <div className="text-[11px] text-slate-500">3-Tier Layered Architecture</div>
+              <div className="font-bold text-slate-900 leading-tight">ShareTab</div>
+              <div className="text-[11px] text-slate-500">Personal Subscription &amp; Bill Splitter Tracker</div>
             </div>
           </div>
 

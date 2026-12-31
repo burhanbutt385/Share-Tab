@@ -1,4 +1,4 @@
-# Personal Subscription & Bill Splitter Tracker
+# ShareTab — Personal Subscription & Bill Splitter Tracker
 
 **Course:** Software Design & Architecture (`SE-222L`) · UET NC, CS  
 **Student:** Muhammad Burhan Butt (`2025-S-SE-57`) · **Instructor:** Muhammad Khadim Hussain
@@ -13,11 +13,11 @@ A 3-Tier Layered full-stack application that unifies personal subscription track
 ## Quick Start
 
 ### Option A — One-Click Windows Launcher (Recommended)
-Double-click `Launch-SubSplit-Tracker.exe` in this folder. It starts the backend (serving both the API and built React UI at `http://localhost:3001`), opens your browser automatically, and stops the server cleanly when you close the window.
+Double-click `ShareTab.exe` in this folder. It starts the backend (serving both the API and built React UI at `http://localhost:3001`), opens your browser automatically, and stops the server cleanly when you close the window.
 
 ```powershell
 # Or launch in In-Memory mode to live-demo Loose Coupling:
-.\Launch-SubSplit-Tracker.exe --memory
+.\ShareTab.exe --memory
 ```
 
 ### Option B — Dev Servers (Hot Reload)

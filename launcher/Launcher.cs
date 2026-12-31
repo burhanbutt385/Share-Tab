@@ -5,7 +5,7 @@ using System.Net;
 using System.Runtime.InteropServices;
 using System.Threading;
 
-namespace SubSplitLauncher
+namespace ShareTabLauncher
 {
     internal static class Program
     {
@@ -75,7 +75,7 @@ namespace SubSplitLauncher
 
         private static int Main(string[] args)
         {
-            Console.Title = "Personal Subscription & Bill Splitter Tracker";
+            Console.Title = "ShareTab — Personal Subscription & Bill Splitter Tracker";
             string baseDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
             string backendDir = Path.Combine(baseDir, "backend");
             string frontendDir = Path.Combine(baseDir, "frontend");
@@ -103,13 +103,13 @@ namespace SubSplitLauncher
 
             if (!Directory.Exists(backendDir) || !Directory.Exists(frontendDir))
             {
-                Fail("Keep Launch-SubSplit-Tracker.exe inside the subscription-bill-splitter folder next to backend/ and frontend/.");
+                Fail("Keep ShareTab.exe inside the subscription-bill-splitter folder next to backend/ and frontend/.");
                 return 1;
             }
 
             if (IsHealthy(healthUrl))
             {
-                Console.WriteLine("SubSplit Tracker is already running at " + baseUrl);
+                Console.WriteLine("ShareTab is already running at " + baseUrl);
                 if (!noBrowser) OpenBrowser(baseUrl);
                 return 0;
             }
@@ -153,7 +153,7 @@ namespace SubSplitLauncher
 
             try
             {
-                Console.WriteLine("Starting SubSplit Tracker (storage=" + storageMode + ")...");
+                Console.WriteLine("Starting ShareTab (storage=" + storageMode + ")...");
                 _serverProcess = Process.Start(psi);
                 AttachKillOnCloseJob(_serverProcess);
             }
@@ -184,7 +184,7 @@ namespace SubSplitLauncher
 
             Console.WriteLine();
             Console.WriteLine("============================================================");
-            Console.WriteLine("  Personal Subscription & Bill Splitter Tracker is RUNNING");
+            Console.WriteLine("  ShareTab — Subscription & Bill Splitter Tracker RUNNING");
             Console.WriteLine("  URL     : " + baseUrl);
             Console.WriteLine("  Storage : " + storageMode + " (pass --memory to demo swap)");
             Console.WriteLine("  Stop    : Close this window or press Ctrl+C");

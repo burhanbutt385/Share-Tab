@@ -11,6 +11,6 @@ container.services.reminders.generateUpcomingReminders(today);
 
 container.app.listen(config.port, () => {
   console.log(
-    `[SDA Tracker] API running on http://localhost:${config.port} (storage=${container.storageMode})`,
+    `[ShareTab] API running on http://localhost:${config.port} (storage=${container.storageMode})`,
   );
 });

@@ -1,4 +1,4 @@
-# Final Project Report: Personal Subscription & Bill Splitter Tracker
+# Final Project Report: ShareTab — Personal Subscription & Bill Splitter Tracker
 
 **University / Department:** UET NC, CS · **Course:** SE-222L Software Design & Architecture (Semester 4)  
 **Submitted by:** Muhammad Burhan Butt (`2025-S-SE-57`)  
@@ -64,7 +64,7 @@ Per `SDA Project Guidelines` (§1 & §3), all business validation was isolated i
 | `backend/tests/integration/api.test.ts` | Full REST API workflow + static React SPA serving via `supertest` | 1 / 1 passed |
 | `backend/tests/integration/security.test.ts` | IDOR (`403`), `HttpOnly` cookie & logout, expired tokens, currency mismatch, rate limit (`429`), security headers, prod secret check | 5 / 5 passed |
 | `frontend/src/types.test.ts` & `AuthScreen.test.tsx` | Frontend currency utilities & Auth screen demo toggle | 4 / 4 passed |
-| Live `.exe` Smoke Test (`Launch-SubSplit-Tracker.exe`) | Booted API + React UI under both `--sqlite` and `--memory` with Windows Job Object cleanup | Passed |
+| Live `.exe` Smoke Test (`ShareTab.exe`) | Booted API + React UI under both `--sqlite` and `--memory` with Windows Job Object cleanup | Passed |
 | TypeScript & ESLint (`backend` + `frontend`) | Strict typecheck, lint, and production Vite/TSC builds | 0 errors |
 
 ---
