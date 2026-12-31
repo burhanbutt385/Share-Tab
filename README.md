@@ -12,6 +12,15 @@ A 3-Tier Layered full-stack application that unifies personal subscription track
 
 ## Quick Start
 
+### Option A — One-Click Windows Launcher (Recommended)
+Double-click `Launch-SubSplit-Tracker.exe` in this folder. It starts the backend (serving both the API and built React UI at `http://localhost:3001`), opens your browser automatically, and stops the server cleanly when you close the window.
+
+```powershell
+# Or launch in In-Memory mode to live-demo Loose Coupling:
+.\Launch-SubSplit-Tracker.exe --memory
+```
+
+### Option B — Dev Servers (Hot Reload)
 ```powershell
 # Backend (port 3001, SQLite by default)
 cd backend

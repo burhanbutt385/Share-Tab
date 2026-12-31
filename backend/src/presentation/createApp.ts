@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
 import cors from "cors";
 import express, { type Express } from "express";
 import type { StorageMode } from "../config/AppConfig.js";
@@ -73,6 +75,21 @@ export function createApp(
   app.post("/api/reminders/:id/ack", requireAuth, controllers.reports.acknowledgeReminder);
   app.get("/api/notifications", requireAuth, controllers.reports.listNotifications);
   app.post("/api/notifications/:id/read", requireAuth, controllers.reports.markNotificationRead);
+
+  // Serve built React frontend when available so one process serves API + UI
+  const frontendDist =
+    process.env.FRONTEND_DIST_DIR ?? resolve(import.meta.dirname, "../../../frontend/dist");
+  const indexHtml = join(frontendDist, "index.html");
+  if (existsSync(indexHtml)) {
+    app.use(express.static(frontendDist));
+    app.use((req, res, next) => {
+      if (req.method !== "GET" || req.path.startsWith("/api")) {
+        next();
+        return;
+      }
+      res.sendFile(indexHtml);
+    });
+  }
 
   app.use(errorMiddleware);
   return app;

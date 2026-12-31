@@ -14,6 +14,11 @@ describe("REST API Integration (Presentation -> Service -> SQLite Repository)", 
     expect(health.status).toBe(200);
     expect(health.body).toEqual({ status: "ok", storageMode: "sqlite" });
 
+    // Serves built React SPA bundle at root
+    const rootHtml = await request(app).get("/");
+    expect(rootHtml.status).toBe(200);
+    expect(rootHtml.text).toContain("Personal Subscription & Bill Splitter Tracker");
+
     // Unauthenticated request blocked cleanly
     const unauth = await request(app).get("/api/subscriptions");
     expect(unauth.status).toBe(401);

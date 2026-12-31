@@ -92,9 +92,9 @@ Each class has **one specific job and one reason to change** (SRP).
 
 ## 5-Minute Live Viva Demo Script
 
-1. **Start backend (`sqlite`) & frontend:**
-   - Terminal 1: `cd backend; npm run dev`
-   - Terminal 2: `cd frontend; npm run dev`
+1. **Launch the app (1-click):**
+   - Double-click `Launch-SubSplit-Tracker.exe` (serves both API and React UI at `http://localhost:3001` and opens your browser automatically).
+   - *(Or run dev servers manually: Terminal 1 `cd backend; npm run dev`, Terminal 2 `cd frontend; npm run dev`.)*
 2. **Click "Load Viva Demo Workspace"** → signs in as `burhan@demo.local` with 3 users, 1 group (`Hostel Roommates`), personal subscriptions, shared `Netflix Family 4K`, and pre-seeded chain debts (`Burhan -> Ali $50`, `Ali -> Sara $50`).
 3. **Show Debt Simplification (`Balances & Settle` tab):** Toggle between Raw (2 debts) and Simplified (1 transfer: **Burhan → Sara $50**), then click **Record Settlement** to zero balances and trigger `BalanceChangeObserver`.
 4. **Show Strategy Pattern (`Groups & Splits` tab):** Add a `$100.00` expense split **Equally** across 3 members → show exact cent distribution (`$33.34, $33.33, $33.33`), then add a **Shares** or **Percentage** split.
