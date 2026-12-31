@@ -20,7 +20,9 @@ describe("3-Tier Layered Architecture Boundary Enforcement", () => {
   it("Models layer contains pure data definitions with zero upward/storage dependencies", () => {
     for (const file of collectTsFiles(join(SRC_ROOT, "models"))) {
       const content = readFileSync(file, "utf8");
-      expect(content, file).not.toMatch(/from\s+["'].*(repositories|services|presentation|express|node:sqlite)/);
+      expect(content, file).not.toMatch(
+        /from\s+["'].*(repositories|services|presentation|express|node:sqlite|^pg$)/,
+      );
     }
   });
 
@@ -28,15 +30,17 @@ describe("3-Tier Layered Architecture Boundary Enforcement", () => {
     for (const folder of ["services", "validators", "patterns"]) {
       for (const file of collectTsFiles(join(SRC_ROOT, folder))) {
         const content = readFileSync(file, "utf8");
-        expect(content, file).not.toMatch(/from\s+["'].*(repositories\/sqlite|repositories\/memory|presentation|express|node:sqlite)/);
+        expect(content, file).not.toMatch(
+          /from\s+["']([^"']*(repositories\/(sqlite|memory|postgres)|presentation|express|node:sqlite)|pg)["']/,
+        );
       }
     }
   });
 
-  it("Presentation layer never bypasses Services to touch Repositories or SQLite directly", () => {
+  it("Presentation layer never bypasses Services to touch Repositories, SQLite, or pg directly", () => {
     for (const file of collectTsFiles(join(SRC_ROOT, "presentation"))) {
       const content = readFileSync(file, "utf8");
-      expect(content, file).not.toMatch(/from\s+["'].*(repositories|node:sqlite)/);
+      expect(content, file).not.toMatch(/from\s+["']([^"']*(repositories|node:sqlite)|pg)["']/);
     }
   });
 });

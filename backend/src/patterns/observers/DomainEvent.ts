@@ -39,13 +39,13 @@ export type DomainEvent =
 
 /** Observer Pattern interface */
 export interface INotificationObserver {
-  onEvent(event: DomainEvent): void;
+  onEvent(event: DomainEvent): Promise<void> | void;
 }
 
 /** Subject interface decoupled from concrete observers */
 export interface IDomainEventBus {
   subscribe(observer: INotificationObserver): void;
-  publish(event: DomainEvent): void;
+  publish(event: DomainEvent): Promise<void>;
 }
 
 export function formatMinorCurrency(amountMinor: number, currency: CurrencyCode): string {

@@ -47,13 +47,20 @@ export class ReportService {
     private readonly cycleCalculator: BillingCycleCalculator,
   ) {}
 
-  getDashboardReport(userId: string, asOfDate: string, upcomingWindowDays = 30): DashboardReport {
+  async getDashboardReport(
+    userId: string,
+    asOfDate: string,
+    upcomingWindowDays = 30,
+  ): Promise<DashboardReport> {
     assertIsoDate(asOfDate, "asOfDate");
-    const categories = new Map(
-      this.categoryRepo.findAllForUser(userId).map((c) => [c.id, c.name]),
-    );
+    const [catList, userSubs, groups] = await Promise.all([
+      this.categoryRepo.findAllForUser(userId),
+      this.subscriptionRepo.findByUserId(userId),
+      this.groupRepo.findByUserId(userId),
+    ]);
 
-    const activeSubs = this.subscriptionRepo.findByUserId(userId).filter((s) => s.active);
+    const categories = new Map(catList.map((c) => [c.id, c.name]));
+    const activeSubs = userSubs.filter((s) => s.active);
     const summaryByCurrency = new Map<CurrencyCode, SpendSummary>();
     const categoryTotals = new Map<string, CategorySpendItem>();
 
@@ -103,11 +110,11 @@ export class ReportService {
 
     upcomingBills.sort((a, b) => a.daysUntilDue - b.daysUntilDue);
 
-    const groups = this.groupRepo.findByUserId(userId);
     const outstandingBalances: GroupOutstandingSummary[] = [];
 
     for (const group of groups) {
-      for (const expense of this.expenseRepo.findByGroupId(group.id)) {
+      const expenses = await this.expenseRepo.findByGroupId(group.id);
+      for (const expense of expenses) {
         const userSplit = expense.splits.find((s) => s.userId === userId);
         if (userSplit) {
           const catRow = getCatRow(expense.categoryId, expense.currency);
@@ -116,7 +123,7 @@ export class ReportService {
         }
       }
 
-      const bal = this.settlementService.getGroupBalances(group.id, userId);
+      const bal = await this.settlementService.getGroupBalances(group.id, userId);
       const mine = bal.netBalances.find((b) => b.userId === userId)?.netMinor ?? 0;
       outstandingBalances.push({
         groupId: group.id,

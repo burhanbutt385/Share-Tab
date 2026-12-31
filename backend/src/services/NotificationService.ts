@@ -4,12 +4,12 @@ import type { INotificationRepository } from "../repositories/interfaces/index.j
 export class NotificationService {
   constructor(private readonly notificationRepo: INotificationRepository) {}
 
-  listForUser(userId: string): Notification[] {
+  listForUser(userId: string): Promise<Notification[]> {
     return this.notificationRepo.findByUserId(userId);
   }
 
-  markRead(userId: string, notificationId: string): Notification {
-    const found = this.notificationRepo.findById(notificationId);
+  async markRead(userId: string, notificationId: string): Promise<Notification> {
+    const found = await this.notificationRepo.findById(notificationId);
     if (!found || found.userId !== userId) {
       throw new NotFoundError("Notification not found");
     }

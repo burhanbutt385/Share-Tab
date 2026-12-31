@@ -16,7 +16,7 @@ interface SettlementRow {
 export class SqliteSettlementRepository implements ISettlementRepository {
   constructor(private readonly db: DatabaseSync) {}
 
-  save(settlement: Settlement): Settlement {
+  async save(settlement: Settlement): Promise<Settlement> {
     this.db
       .prepare(
         `INSERT INTO settlements (id, group_id, from_user_id, to_user_id, amount_minor, currency, settled_at, note)
@@ -36,14 +36,14 @@ export class SqliteSettlementRepository implements ISettlementRepository {
     return new Settlement(settlement);
   }
 
-  findById(id: string): Settlement | null {
+  async findById(id: string): Promise<Settlement | null> {
     const row = this.db
       .prepare("SELECT * FROM settlements WHERE id = ?")
       .get(id) as SettlementRow | undefined;
     return row ? this.mapRow(row) : null;
   }
 
-  findByGroupId(groupId: string): Settlement[] {
+  async findByGroupId(groupId: string): Promise<Settlement[]> {
     const rows = this.db
       .prepare("SELECT * FROM settlements WHERE group_id = ? ORDER BY settled_at DESC")
       .all(groupId) as unknown as SettlementRow[];

@@ -7,8 +7,15 @@ A 3-Tier Layered full-stack application that unifies personal subscription track
 
 ## Architecture & Design Patterns
 
-- **3-Tier Layered Architecture:** Presentation (React + thin Express controllers) → Business Logic (Services + Validators + Patterns) → Data Access (`I*Repository` + `Sqlite*` / `InMemory*` adapters).
-- **Design Patterns:** Strategy (`ISplitStrategy` × 4), Observer (`DomainEventBus` + `INotificationObserver` × 3), Factory (`SplitStrategyFactory`, `SubscriptionFactory`), Repository (`I*Repository` × 8), Singleton (`AppConfig`, `DatabaseConnection`).
+- **3-Tier Layered Architecture:** Presentation (React + thin Express controllers) → Business Logic (Services + Validators + Patterns) → Data Access (`I*Repository` + `InMemory*` / `Sqlite*` / `Postgres*` adapters).
+- **Design Patterns:** Strategy (`ISplitStrategy` × 4), Observer (`DomainEventBus` + `INotificationObserver` × 3), Factory (`SplitStrategyFactory`, `SubscriptionFactory`), Repository (`I*Repository` × 8 + `ITransactionRunner`), Singleton (`AppConfig`, `DatabaseConnection`, `PostgresConnection`).
+
+## Permanent Free Cloud Deployment (Render + Neon PostgreSQL)
+
+A ready-to-use Render Blueprint is included in [render.yaml](render.yaml):
+1. Create a free PostgreSQL database at [neon.tech](https://neon.tech) and copy its connection string (`DATABASE_URL`).
+2. Go to [render.com](https://render.com) → **New + → Blueprint** → connect this GitHub repository.
+3. Paste your Neon `DATABASE_URL` when prompted and click **Apply** — Render auto-builds both frontend & backend, creates all PostgreSQL tables automatically on first boot, and serves ShareTab over HTTPS indefinitely.
 
 ## Quick Start
 

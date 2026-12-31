@@ -14,7 +14,7 @@ interface NotificationRow {
 export class SqliteNotificationRepository implements INotificationRepository {
   constructor(private readonly db: DatabaseSync) {}
 
-  save(notification: Notification): Notification {
+  async save(notification: Notification): Promise<Notification> {
     this.db
       .prepare(
         `INSERT INTO notifications (id, user_id, type, message, read, created_at)
@@ -32,14 +32,14 @@ export class SqliteNotificationRepository implements INotificationRepository {
     return new Notification(notification);
   }
 
-  findById(id: string): Notification | null {
+  async findById(id: string): Promise<Notification | null> {
     const row = this.db
       .prepare("SELECT * FROM notifications WHERE id = ?")
       .get(id) as NotificationRow | undefined;
     return row ? this.mapRow(row) : null;
   }
 
-  findByUserId(userId: string): Notification[] {
+  async findByUserId(userId: string): Promise<Notification[]> {
     const rows = this.db
       .prepare("SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC")
       .all(userId) as unknown as NotificationRow[];

@@ -25,27 +25,27 @@ export class SharedSubscriptionBillingService {
     private readonly eventBus: IDomainEventBus,
   ) {}
 
-  processDueSubscriptions(asOfDate: string, ownerUserId?: string): Expense[] {
+  async processDueSubscriptions(asOfDate: string, ownerUserId?: string): Promise<Expense[]> {
     assertIsoDate(asOfDate, "asOfDate");
-    const dueSubs = this.subscriptionRepo
-      .findDueShared(asOfDate)
-      .filter((s) => (ownerUserId ? s.userId === ownerUserId : true));
+    const dueSubs = (await this.subscriptionRepo.findDueShared(asOfDate)).filter((s) =>
+      ownerUserId ? s.userId === ownerUserId : true,
+    );
     const createdExpenses: Expense[] = [];
 
     for (const sub of dueSubs) {
       if (!sub.groupId) continue;
-      const group = this.groupRepo.findById(sub.groupId);
+      const group = await this.groupRepo.findById(sub.groupId);
       if (!group) continue;
 
       try {
-        const subCreated = this.txRunner.run(() => {
+        const subCreated = await this.txRunner.run(async () => {
           const batch: Expense[] = [];
           let currentDue = sub.nextDueDate;
           let guard = 0;
 
           while (currentDue <= asOfDate && guard < 24) {
             guard += 1;
-            const alreadyBilled = this.expenseRepo.findByBillingKey(sub.id, currentDue);
+            const alreadyBilled = await this.expenseRepo.findByBillingKey(sub.id, currentDue);
             if (!alreadyBilled) {
               const splitType = sub.splitType ?? SplitType.EQUAL;
               const payerId = sub.payerUserId ?? sub.userId;
@@ -54,7 +54,7 @@ export class SharedSubscriptionBillingService {
                   ? sub.splitInputs
                   : group.memberIds.map((userId) => ({ userId }));
 
-              const expense = this.expenseSplitService.createExpense(
+              const expense = await this.expenseSplitService.createExpense(
                 {
                   groupId: group.id,
                   paidByUserId: payerId,
@@ -76,14 +76,14 @@ export class SharedSubscriptionBillingService {
           }
 
           if (currentDue !== sub.nextDueDate) {
-            this.subscriptionRepo.save(new Subscription({ ...sub, nextDueDate: currentDue }));
+            await this.subscriptionRepo.save(new Subscription({ ...sub, nextDueDate: currentDue }));
           }
           return batch;
         });
 
         for (const exp of subCreated) {
           createdExpenses.push(exp);
-          this.eventBus.publish({
+          await this.eventBus.publish({
             type: "SHARED_SUBSCRIPTION_BILLED",
             subscriptionName: sub.name,
             groupId: group.id,
@@ -94,7 +94,6 @@ export class SharedSubscriptionBillingService {
           });
         }
       } catch (err) {
-        // Isolate failure so one broken shared subscription never halts billing for other groups
         console.error(
           `[SharedBilling] Skipped subscription ${sub.id}:`,
           err instanceof Error ? err.message : err,

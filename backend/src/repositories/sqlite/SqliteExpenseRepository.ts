@@ -25,7 +25,7 @@ interface SplitRow {
 export class SqliteExpenseRepository implements IExpenseRepository {
   constructor(private readonly db: DatabaseSync) {}
 
-  save(expense: Expense): Expense {
+  async save(expense: Expense): Promise<Expense> {
     this.db.exec("SAVEPOINT sp_save_expense");
     try {
       this.db
@@ -72,26 +72,26 @@ export class SqliteExpenseRepository implements IExpenseRepository {
     return new Expense(expense);
   }
 
-  findById(id: string): Expense | null {
+  async findById(id: string): Promise<Expense | null> {
     const row = this.db.prepare("SELECT * FROM expenses WHERE id = ?").get(id) as ExpenseRow | undefined;
     return row ? this.mapRow(row) : null;
   }
 
-  findByGroupId(groupId: string): Expense[] {
+  async findByGroupId(groupId: string): Promise<Expense[]> {
     const rows = this.db
       .prepare("SELECT * FROM expenses WHERE group_id = ? ORDER BY expense_date DESC, created_at DESC")
       .all(groupId) as unknown as ExpenseRow[];
     return rows.map((r) => this.mapRow(r));
   }
 
-  findByBillingKey(subscriptionId: string, billingPeriodKey: string): Expense | null {
+  async findByBillingKey(subscriptionId: string, billingPeriodKey: string): Promise<Expense | null> {
     const row = this.db
       .prepare("SELECT * FROM expenses WHERE subscription_id = ? AND billing_period_key = ?")
       .get(subscriptionId, billingPeriodKey) as ExpenseRow | undefined;
     return row ? this.mapRow(row) : null;
   }
 
-  delete(id: string): void {
+  async delete(id: string): Promise<void> {
     this.db.prepare("DELETE FROM expenses WHERE id = ?").run(id);
   }
 

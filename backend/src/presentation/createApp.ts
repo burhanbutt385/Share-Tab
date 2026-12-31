@@ -37,6 +37,8 @@ export function createApp(
   options: CreateAppOptions,
 ): Express {
   const app = express();
+  // Trust 1 reverse-proxy hop (Render / Railway / Nginx) so req.ip reflects real visitors for rate limiting
+  app.set("trust proxy", 1);
   app.disable("x-powered-by");
   app.use(securityHeadersMiddleware);
 

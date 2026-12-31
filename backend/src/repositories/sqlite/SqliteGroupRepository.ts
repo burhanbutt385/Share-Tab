@@ -17,7 +17,7 @@ interface MemberRow {
 export class SqliteGroupRepository implements IGroupRepository {
   constructor(private readonly db: DatabaseSync) {}
 
-  save(group: Group): Group {
+  async save(group: Group): Promise<Group> {
     this.db.exec("SAVEPOINT sp_save_group");
     try {
       this.db
@@ -44,12 +44,12 @@ export class SqliteGroupRepository implements IGroupRepository {
     return new Group(group);
   }
 
-  findById(id: string): Group | null {
+  async findById(id: string): Promise<Group | null> {
     const row = this.db.prepare("SELECT * FROM groups WHERE id = ?").get(id) as GroupRow | undefined;
     return row ? this.mapRow(row) : null;
   }
 
-  findByUserId(userId: string): Group[] {
+  async findByUserId(userId: string): Promise<Group[]> {
     const rows = this.db
       .prepare(
         `SELECT g.* FROM groups g
@@ -61,7 +61,7 @@ export class SqliteGroupRepository implements IGroupRepository {
     return rows.map((r) => this.mapRow(r));
   }
 
-  delete(id: string): void {
+  async delete(id: string): Promise<void> {
     this.db.prepare("DELETE FROM groups WHERE id = ?").run(id);
   }
 

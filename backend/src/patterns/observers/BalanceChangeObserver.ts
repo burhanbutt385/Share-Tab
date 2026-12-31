@@ -11,12 +11,12 @@ import {
 export class BalanceChangeObserver implements INotificationObserver {
   constructor(private readonly notificationRepo: INotificationRepository) {}
 
-  onEvent(event: DomainEvent): void {
+  async onEvent(event: DomainEvent): Promise<void> {
     const now = new Date().toISOString();
     if (event.type === "EXPENSE_CREATED") {
       for (const participantId of event.participantIds) {
         if (participantId === event.paidByUserId) continue;
-        this.notificationRepo.save(
+        await this.notificationRepo.save(
           new Notification({
             id: randomUUID(),
             userId: participantId,
@@ -29,7 +29,7 @@ export class BalanceChangeObserver implements INotificationObserver {
       }
     } else if (event.type === "SETTLEMENT_RECORDED") {
       const money = formatMinorCurrency(event.amountMinor, event.currency);
-      this.notificationRepo.save(
+      await this.notificationRepo.save(
         new Notification({
           id: randomUUID(),
           userId: event.toUserId,
@@ -39,7 +39,7 @@ export class BalanceChangeObserver implements INotificationObserver {
           createdAt: now,
         }),
       );
-      this.notificationRepo.save(
+      await this.notificationRepo.save(
         new Notification({
           id: randomUUID(),
           userId: event.fromUserId,

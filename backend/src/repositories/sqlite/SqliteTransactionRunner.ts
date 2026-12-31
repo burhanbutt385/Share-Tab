@@ -7,11 +7,11 @@ export class SqliteTransactionRunner implements ITransactionRunner {
 
   constructor(private readonly db: DatabaseSync) {}
 
-  run<T>(work: () => T): T {
+  async run<T>(work: () => Promise<T>): Promise<T> {
     const sp = `sp_${++this.depth}`;
     this.db.exec(`SAVEPOINT ${sp}`);
     try {
-      const result = work();
+      const result = await work();
       this.db.exec(`RELEASE SAVEPOINT ${sp}`);
       return result;
     } catch (err) {

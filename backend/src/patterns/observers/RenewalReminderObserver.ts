@@ -11,10 +11,10 @@ import {
 export class RenewalReminderObserver implements INotificationObserver {
   constructor(private readonly notificationRepo: INotificationRepository) {}
 
-  onEvent(event: DomainEvent): void {
+  async onEvent(event: DomainEvent): Promise<void> {
     const now = new Date().toISOString();
     if (event.type === "SUBSCRIPTION_DUE_SOON") {
-      this.notificationRepo.save(
+      await this.notificationRepo.save(
         new Notification({
           id: randomUUID(),
           userId: event.userId,
@@ -26,7 +26,7 @@ export class RenewalReminderObserver implements INotificationObserver {
       );
     } else if (event.type === "SHARED_SUBSCRIPTION_BILLED") {
       for (const memberId of event.memberIds) {
-        this.notificationRepo.save(
+        await this.notificationRepo.save(
           new Notification({
             id: randomUUID(),
             userId: memberId,

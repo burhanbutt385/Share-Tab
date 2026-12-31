@@ -15,7 +15,7 @@ interface ReminderRow {
 export class SqliteReminderRepository implements IReminderRepository {
   constructor(private readonly db: DatabaseSync) {}
 
-  save(reminder: Reminder): Reminder {
+  async save(reminder: Reminder): Promise<Reminder> {
     this.db
       .prepare(
         `INSERT INTO reminders (id, subscription_id, user_id, due_date, message, acknowledged, created_at)
@@ -34,19 +34,19 @@ export class SqliteReminderRepository implements IReminderRepository {
     return new Reminder(reminder);
   }
 
-  findById(id: string): Reminder | null {
+  async findById(id: string): Promise<Reminder | null> {
     const row = this.db.prepare("SELECT * FROM reminders WHERE id = ?").get(id) as ReminderRow | undefined;
     return row ? this.mapRow(row) : null;
   }
 
-  findByUserId(userId: string): Reminder[] {
+  async findByUserId(userId: string): Promise<Reminder[]> {
     const rows = this.db
       .prepare("SELECT * FROM reminders WHERE user_id = ? ORDER BY due_date ASC")
       .all(userId) as unknown as ReminderRow[];
     return rows.map((r) => this.mapRow(r));
   }
 
-  findBySubscriptionAndDueDate(subscriptionId: string, dueDate: string): Reminder | null {
+  async findBySubscriptionAndDueDate(subscriptionId: string, dueDate: string): Promise<Reminder | null> {
     const row = this.db
       .prepare("SELECT * FROM reminders WHERE subscription_id = ? AND due_date = ?")
       .get(subscriptionId, dueDate) as ReminderRow | undefined;

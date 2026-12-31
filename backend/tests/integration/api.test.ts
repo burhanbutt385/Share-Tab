@@ -8,7 +8,7 @@ describe("REST API Integration (Presentation -> Service -> SQLite Repository)", 
   });
 
   it("supports demo seed, auth guard, 4-mode expense splitting, balances, settlements & reports", async () => {
-    const { app } = createContainer({ storageMode: "sqlite", dbPath: ":memory:" });
+    const { app } = await createContainer({ storageMode: "sqlite", dbPath: ":memory:" });
 
     const health = await request(app).get("/api/health");
     expect(health.status).toBe(200);

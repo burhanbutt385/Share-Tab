@@ -25,7 +25,7 @@ export class UserService {
 
   async register(input: RegisterInput): Promise<AuthResult> {
     const clean = this.validator.validateRegister(input);
-    if (this.userRepo.findByEmail(clean.email)) {
+    if (await this.userRepo.findByEmail(clean.email)) {
       throw new ConflictError("An account with this email already exists");
     }
 
@@ -37,7 +37,7 @@ export class UserService {
       passwordHash,
       createdAt: new Date().toISOString(),
     });
-    const saved = this.userRepo.save(user);
+    const saved = await this.userRepo.save(user);
     return {
       token: this.authHelper.signToken(saved.id),
       user: this.toPublic(saved),
@@ -46,7 +46,7 @@ export class UserService {
 
   async login(input: LoginInput): Promise<AuthResult> {
     const clean = this.validator.validateLogin(input);
-    const user = this.userRepo.findByEmail(clean.email);
+    const user = await this.userRepo.findByEmail(clean.email);
     const valid = user ? await this.authHelper.verifyPassword(clean.password, user.passwordHash) : false;
     if (!user || !valid) {
       throw new UnauthorizedError("Invalid email or password");
@@ -57,30 +57,30 @@ export class UserService {
     };
   }
 
-  authenticateToken(token: string): PublicUser {
+  async authenticateToken(token: string): Promise<PublicUser> {
     const userId = this.authHelper.verifyToken(token);
-    const user = this.userRepo.findById(userId);
+    const user = await this.userRepo.findById(userId);
     if (!user) throw new UnauthorizedError("User no longer exists");
     return this.toPublic(user);
   }
 
-  getById(id: string): PublicUser {
-    const user = this.userRepo.findById(id);
+  async getById(id: string): Promise<PublicUser> {
+    const user = await this.userRepo.findById(id);
     if (!user) throw new NotFoundError("User not found");
     return this.toPublic(user);
   }
 
-  lookupByEmail(email: string): PublicUser {
+  async lookupByEmail(email: string): Promise<PublicUser> {
     const normalized = assertValidEmail(email);
-    const user = this.userRepo.findByEmail(normalized);
+    const user = await this.userRepo.findByEmail(normalized);
     if (!user) throw new NotFoundError("No user found with that email");
     return this.toPublic(user);
   }
 
-  getPublicByIds(ids: string[]): PublicUser[] {
+  async getPublicByIds(ids: string[]): Promise<PublicUser[]> {
     const result: PublicUser[] = [];
     for (const id of new Set(ids)) {
-      const found = this.userRepo.findById(id);
+      const found = await this.userRepo.findById(id);
       if (found) result.push(this.toPublic(found));
     }
     return result;

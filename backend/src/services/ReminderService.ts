@@ -13,12 +13,11 @@ export class ReminderService {
     private readonly eventBus: IDomainEventBus,
   ) {}
 
-  /** Evaluates active subscriptions due within reminderDaysBefore (scoped when ownerUserId is provided) */
-  generateUpcomingReminders(asOfDate: string, ownerUserId?: string): Reminder[] {
+  async generateUpcomingReminders(asOfDate: string, ownerUserId?: string): Promise<Reminder[]> {
     assertIsoDate(asOfDate, "asOfDate");
-    const activeSubs = this.subscriptionRepo
-      .findAllActive()
-      .filter((s) => (ownerUserId ? s.userId === ownerUserId : true));
+    const activeSubs = (await this.subscriptionRepo.findAllActive()).filter((s) =>
+      ownerUserId ? s.userId === ownerUserId : true,
+    );
     const created: Reminder[] = [];
 
     for (const sub of activeSubs) {
@@ -27,7 +26,7 @@ export class ReminderService {
         continue;
       }
 
-      const existing = this.reminderRepo.findBySubscriptionAndDueDate(sub.id, sub.nextDueDate);
+      const existing = await this.reminderRepo.findBySubscriptionAndDueDate(sub.id, sub.nextDueDate);
       if (existing) continue;
 
       const label =
@@ -37,7 +36,7 @@ export class ReminderService {
             ? "due tomorrow"
             : `due in ${daysUntilDue} days`;
 
-      const reminder = this.reminderRepo.save(
+      const reminder = await this.reminderRepo.save(
         new Reminder({
           id: randomUUID(),
           subscriptionId: sub.id,
@@ -50,7 +49,7 @@ export class ReminderService {
       );
       created.push(reminder);
 
-      this.eventBus.publish({
+      await this.eventBus.publish({
         type: "SUBSCRIPTION_DUE_SOON",
         userId: sub.userId,
         subscriptionId: sub.id,
@@ -64,12 +63,12 @@ export class ReminderService {
     return created;
   }
 
-  listForUser(userId: string): Reminder[] {
+  listForUser(userId: string): Promise<Reminder[]> {
     return this.reminderRepo.findByUserId(userId);
   }
 
-  acknowledge(userId: string, reminderId: string): Reminder {
-    const reminder = this.reminderRepo.findById(reminderId);
+  async acknowledge(userId: string, reminderId: string): Promise<Reminder> {
+    const reminder = await this.reminderRepo.findById(reminderId);
     if (!reminder || reminder.userId !== userId) {
       throw new NotFoundError("Reminder not found");
     }

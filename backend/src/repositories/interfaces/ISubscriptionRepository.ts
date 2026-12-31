@@ -1,10 +1,10 @@
 import type { Subscription } from "../../models/index.js";
 
 export interface ISubscriptionRepository {
-  save(subscription: Subscription): Subscription;
-  findById(id: string): Subscription | null;
-  findByUserId(userId: string): Subscription[];
-  findDueShared(asOfDate: string): Subscription[];
-  findAllActive(): Subscription[];
-  delete(id: string): void;
+  save(subscription: Subscription): Promise<Subscription>;
+  findById(id: string): Promise<Subscription | null>;
+  findByUserId(userId: string): Promise<Subscription[]>;
+  findDueShared(asOfDate: string): Promise<Subscription[]>;
+  findAllActive(): Promise<Subscription[]>;
+  delete(id: string): Promise<void>;
 }

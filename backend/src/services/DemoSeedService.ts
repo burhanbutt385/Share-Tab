@@ -20,9 +20,9 @@ export class DemoSeedService {
   ) {}
 
   async seedDemo(todayIso: string): Promise<AuthResult> {
-    this.categoryService.seedDefaults();
+    await this.categoryService.seedDefaults();
 
-    const existing = this.userRepo.findByEmail("burhan@demo.local");
+    const existing = await this.userRepo.findByEmail("burhan@demo.local");
     if (existing) {
       return this.userService.login({ email: "burhan@demo.local", password: "password123" });
     }
@@ -43,7 +43,7 @@ export class DemoSeedService {
       password: "password123",
     });
 
-    const roommates = this.groupService.create(burhan.user.id, {
+    const roommates = await this.groupService.create(burhan.user.id, {
       name: "Hostel Roommates",
       currency: "USD",
       memberIds: [burhan.user.id, ali.user.id, sara.user.id],
@@ -56,7 +56,7 @@ export class DemoSeedService {
       .toISOString()
       .slice(0, 10);
 
-    this.subscriptionService.create(burhan.user.id, {
+    await this.subscriptionService.create(burhan.user.id, {
       name: "Spotify Duo",
       amountMinor: 1499,
       currency: "USD",
@@ -65,7 +65,7 @@ export class DemoSeedService {
       categoryId: "cat-music",
       reminderDaysBefore: 5,
     });
-    this.subscriptionService.create(burhan.user.id, {
+    await this.subscriptionService.create(burhan.user.id, {
       name: "JetBrains Student Pack",
       amountMinor: 5900,
       currency: "USD",
@@ -75,7 +75,7 @@ export class DemoSeedService {
       reminderDaysBefore: 7,
     });
 
-    this.subscriptionService.create(burhan.user.id, {
+    await this.subscriptionService.create(burhan.user.id, {
       name: "Netflix Family 4K",
       amountMinor: 2299,
       currency: "USD",
@@ -93,7 +93,7 @@ export class DemoSeedService {
       ],
     });
 
-    this.expenseService.createExpense(
+    await this.expenseService.createExpense(
       {
         groupId: roommates.id,
         paidByUserId: ali.user.id,
@@ -107,7 +107,7 @@ export class DemoSeedService {
       },
       ali.user.id,
     );
-    this.expenseService.createExpense(
+    await this.expenseService.createExpense(
       {
         groupId: roommates.id,
         paidByUserId: sara.user.id,
@@ -122,7 +122,7 @@ export class DemoSeedService {
       sara.user.id,
     );
 
-    this.reminderService.generateUpcomingReminders(todayIso, burhan.user.id);
+    await this.reminderService.generateUpcomingReminders(todayIso, burhan.user.id);
     return burhan;
   }
 }

@@ -23,17 +23,21 @@ function parseCookie(cookieHeader: string | undefined, name: string): string | n
 
 /** Authenticates requests using HttpOnly session cookie (browser) or Bearer header (API clients) */
 export function createAuthMiddleware(userService: UserService) {
-  return (req: AuthenticatedRequest, _res: Response, next: NextFunction): void => {
-    const cookieToken = parseCookie(req.header("cookie"), SESSION_COOKIE_NAME);
-    const header = req.header("authorization");
-    const bearerToken = header?.startsWith("Bearer ") ? header.slice(7).trim() : null;
-    const token = cookieToken || bearerToken;
+  return async (req: AuthenticatedRequest, _res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const cookieToken = parseCookie(req.header("cookie"), SESSION_COOKIE_NAME);
+      const header = req.header("authorization");
+      const bearerToken = header?.startsWith("Bearer ") ? header.slice(7).trim() : null;
+      const token = cookieToken || bearerToken;
 
-    if (!token) {
-      next(new UnauthorizedError("Authentication required"));
-      return;
+      if (!token) {
+        next(new UnauthorizedError("Authentication required"));
+        return;
+      }
+      req.user = await userService.authenticateToken(token);
+      next();
+    } catch (err) {
+      next(err);
     }
-    req.user = userService.authenticateToken(token);
-    next();
   };
 }

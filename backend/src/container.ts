@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import { AppConfig, type StorageMode } from "./config/AppConfig.js";
 import { DatabaseConnection } from "./config/DatabaseConnection.js";
+import { PostgresConnection, type IPgExecutor } from "./config/PostgresConnection.js";
 import { SplitStrategyFactory, SubscriptionFactory } from "./patterns/factories/index.js";
 import {
   BalanceChangeObserver,
@@ -37,6 +38,17 @@ import {
   InMemoryTransactionRunner,
   InMemoryUserRepository,
 } from "./repositories/memory/index.js";
+import {
+  PostgresCategoryRepository,
+  PostgresExpenseRepository,
+  PostgresGroupRepository,
+  PostgresNotificationRepository,
+  PostgresReminderRepository,
+  PostgresSettlementRepository,
+  PostgresSubscriptionRepository,
+  PostgresTransactionRunner,
+  PostgresUserRepository,
+} from "./repositories/postgres/index.js";
 import {
   SqliteCategoryRepository,
   SqliteExpenseRepository,
@@ -109,6 +121,8 @@ export interface AppContainer {
 export interface ContainerOptions {
   storageMode?: StorageMode;
   dbPath?: string;
+  databaseUrl?: string;
+  pgExecutor?: IPgExecutor;
   tokenSecret?: string;
   tokenTtlMs?: number;
   enableDemoSeed?: boolean;
@@ -120,12 +134,13 @@ export interface ContainerOptions {
 
 /**
  * Guidelines Build Order Step 5 — Composition Root.
- * The ONLY file that knows which concrete Repository adapter is active.
+ * The ONLY file that knows which concrete Repository adapter (memory / sqlite / postgres) is active.
  */
-export function createContainer(options: ContainerOptions = {}): AppContainer {
+export async function createContainer(options: ContainerOptions = {}): Promise<AppContainer> {
   const config = AppConfig.getInstance();
   const storageMode = options.storageMode ?? config.storageMode;
   const dbPath = options.dbPath ?? config.dbPath;
+  const databaseUrl = options.databaseUrl ?? config.databaseUrl;
   const tokenSecret = options.tokenSecret ?? config.tokenSecret;
   const tokenTtlMs = options.tokenTtlMs ?? config.tokenTtlMs;
   const isProduction = options.isProduction ?? config.isProduction;
@@ -146,6 +161,29 @@ export function createContainer(options: ContainerOptions = {}): AppContainer {
       reminders: new InMemoryReminderRepository(),
       notifications: new InMemoryNotificationRepository(),
       txRunner: new InMemoryTransactionRunner(),
+    };
+  } else if (storageMode === "postgres") {
+    let pgDb: IPgExecutor;
+    if (options.pgExecutor) {
+      pgDb = options.pgExecutor;
+    } else {
+      if (!databaseUrl) {
+        throw new Error("DATABASE_URL is required when storageMode is postgres");
+      }
+      const conn = PostgresConnection.getInstance(databaseUrl);
+      await conn.initSchema();
+      pgDb = conn;
+    }
+    repositories = {
+      users: new PostgresUserRepository(pgDb),
+      categories: new PostgresCategoryRepository(pgDb),
+      groups: new PostgresGroupRepository(pgDb),
+      subscriptions: new PostgresSubscriptionRepository(pgDb),
+      expenses: new PostgresExpenseRepository(pgDb),
+      settlements: new PostgresSettlementRepository(pgDb),
+      reminders: new PostgresReminderRepository(pgDb),
+      notifications: new PostgresNotificationRepository(pgDb),
+      txRunner: new PostgresTransactionRunner(pgDb),
     };
   } else {
     const db = DatabaseConnection.getInstance(dbPath).getDb();
@@ -188,7 +226,7 @@ export function createContainer(options: ContainerOptions = {}): AppContainer {
   // 4. Construct Services via Constructor Dependency Injection
   const userService = new UserService(repositories.users, userValidator, authHelper);
   const categoryService = new CategoryService(repositories.categories);
-  categoryService.seedDefaults();
+  await categoryService.seedDefaults();
 
   const groupService = new GroupService(
     repositories.groups,

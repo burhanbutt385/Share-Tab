@@ -25,31 +25,31 @@ export class SubscriptionService {
     private readonly cycleCalculator: BillingCycleCalculator,
   ) {}
 
-  create(userId: string, payload: SubscriptionPayload): Subscription {
-    const linkedGroup = payload.groupId ? this.groupRepo.findById(payload.groupId) : null;
+  async create(userId: string, payload: SubscriptionPayload): Promise<Subscription> {
+    const linkedGroup = payload.groupId ? await this.groupRepo.findById(payload.groupId) : null;
     if (linkedGroup && !linkedGroup.memberIds.includes(userId)) {
       throw new ForbiddenError("You are not a member of the linked group");
     }
     this.validator.validate(payload, linkedGroup);
-    if (!this.categoryRepo.findById(payload.categoryId)) {
+    if (!(await this.categoryRepo.findById(payload.categoryId))) {
       throw new NotFoundError("Category not found");
     }
     const subscription = this.factory.create(userId, payload);
     return this.subscriptionRepo.save(subscription);
   }
 
-  listForUser(userId: string): Subscription[] {
+  listForUser(userId: string): Promise<Subscription[]> {
     return this.subscriptionRepo.findByUserId(userId);
   }
 
-  getById(id: string): Subscription {
-    const sub = this.subscriptionRepo.findById(id);
+  async getById(id: string): Promise<Subscription> {
+    const sub = await this.subscriptionRepo.findById(id);
     if (!sub) throw new NotFoundError("Subscription not found");
     return sub;
   }
 
-  update(userId: string, id: string, patch: Partial<SubscriptionPayload>): Subscription {
-    const existing = this.getById(id);
+  async update(userId: string, id: string, patch: Partial<SubscriptionPayload>): Promise<Subscription> {
+    const existing = await this.getById(id);
     if (existing.userId !== userId) {
       throw new NotFoundError("Subscription not found");
     }
@@ -69,12 +69,12 @@ export class SubscriptionService {
       splitInputs: patch.splitInputs !== undefined ? patch.splitInputs : existing.splitInputs,
     };
 
-    const linkedGroup = merged.groupId ? this.groupRepo.findById(merged.groupId) : null;
+    const linkedGroup = merged.groupId ? await this.groupRepo.findById(merged.groupId) : null;
     if (linkedGroup && !linkedGroup.memberIds.includes(userId)) {
       throw new ForbiddenError("You are not a member of the linked group");
     }
     this.validator.validate(merged, linkedGroup);
-    if (!this.categoryRepo.findById(merged.categoryId)) {
+    if (!(await this.categoryRepo.findById(merged.categoryId))) {
       throw new NotFoundError("Category not found");
     }
 
@@ -96,16 +96,16 @@ export class SubscriptionService {
     return this.subscriptionRepo.save(updated);
   }
 
-  remove(userId: string, id: string): void {
-    const existing = this.getById(id);
+  async remove(userId: string, id: string): Promise<void> {
+    const existing = await this.getById(id);
     if (existing.userId !== userId) {
       throw new NotFoundError("Subscription not found");
     }
-    this.subscriptionRepo.delete(id);
+    await this.subscriptionRepo.delete(id);
   }
 
-  getSpendSummary(userId: string): SpendSummary[] {
-    const active = this.subscriptionRepo.findByUserId(userId).filter((s) => s.active);
+  async getSpendSummary(userId: string): Promise<SpendSummary[]> {
+    const active = (await this.subscriptionRepo.findByUserId(userId)).filter((s) => s.active);
     const byCurrency = new Map<CurrencyCode, SpendSummary>();
 
     for (const sub of active) {

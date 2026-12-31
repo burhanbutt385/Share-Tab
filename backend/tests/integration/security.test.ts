@@ -11,7 +11,7 @@ describe("Security & Industry Standards Verification", () => {
   });
 
   it("blocks IDOR (403) when a non-member tries to access or modify another group, expense, or settlement", async () => {
-    const { app } = createContainer({ storageMode: "sqlite", dbPath: ":memory:" });
+    const { app } = await createContainer({ storageMode: "sqlite", dbPath: ":memory:" });
 
     const alice = await request(app).post("/api/auth/register").send({
       name: "Alice",
@@ -110,7 +110,7 @@ describe("Security & Industry Standards Verification", () => {
   });
 
   it("authenticates via HttpOnly cookie, clears it on logout, and rejects expired tokens", async () => {
-    const container = createContainer({ storageMode: "memory" });
+    const container = await createContainer({ storageMode: "memory" });
     const { app, authHelper } = container;
 
     const reg = await request(app).post("/api/auth/register").send({
@@ -144,7 +144,7 @@ describe("Security & Industry Standards Verification", () => {
   });
 
   it("rejects mixed currencies inside a group (expenses, settlements, shared subscriptions)", async () => {
-    const { app } = createContainer({ storageMode: "memory" });
+    const { app } = await createContainer({ storageMode: "memory" });
     const u1 = await request(app).post("/api/auth/register").send({
       name: "U1",
       email: "u1@cur.test",
@@ -206,7 +206,7 @@ describe("Security & Industry Standards Verification", () => {
   });
 
   it("disables demo seed in production, scopes process-due to caller, hides /api/users, sets security headers, and rate limits login", async () => {
-    const { app } = createContainer({
+    const { app } = await createContainer({
       storageMode: "memory",
       enableDemoSeed: false,
       isProduction: true,

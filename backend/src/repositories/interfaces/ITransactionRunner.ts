@@ -1,4 +1,4 @@
-/** Unit-of-work transaction boundary keeping Services decoupled from SQLite */
+/** Async unit-of-work transaction boundary keeping Services decoupled from SQLite/PostgreSQL */
 export interface ITransactionRunner {
-  run<T>(work: () => T): T;
+  run<T>(work: () => Promise<T>): Promise<T>;
 }

@@ -32,8 +32,8 @@ export class SettlementService {
     private readonly eventBus: IDomainEventBus,
   ) {}
 
-  getGroupBalances(groupId: string, requesterId: string): GroupBalanceReport {
-    const group = this.groupRepo.findById(groupId);
+  async getGroupBalances(groupId: string, requesterId: string): Promise<GroupBalanceReport> {
+    const group = await this.groupRepo.findById(groupId);
     if (!group) throw new NotFoundError("Group not found");
     if (!group.memberIds.includes(requesterId)) {
       throw new ForbiddenError("You do not have access to this group");
@@ -44,7 +44,6 @@ export class SettlementService {
       net.set(memberId, 0);
     }
 
-    // Track direct pairwise debts (debtor -> creditor) before simplification
     const pairwise = new Map<string, number>();
     const addPairDebt = (from: string, to: string, amount: number): void => {
       if (from === to || amount === 0) return;
@@ -61,7 +60,12 @@ export class SettlementService {
       }
     };
 
-    for (const expense of this.expenseRepo.findByGroupId(groupId)) {
+    const [expenses, settlements] = await Promise.all([
+      this.expenseRepo.findByGroupId(groupId),
+      this.settlementRepo.findByGroupId(groupId),
+    ]);
+
+    for (const expense of expenses) {
       net.set(expense.paidByUserId, (net.get(expense.paidByUserId) ?? 0) + expense.amountMinor);
       for (const split of expense.splits) {
         net.set(split.userId, (net.get(split.userId) ?? 0) - split.amountMinor);
@@ -71,7 +75,7 @@ export class SettlementService {
       }
     }
 
-    for (const settlement of this.settlementRepo.findByGroupId(groupId)) {
+    for (const settlement of settlements) {
       net.set(settlement.fromUserId, (net.get(settlement.fromUserId) ?? 0) + settlement.amountMinor);
       net.set(settlement.toUserId, (net.get(settlement.toUserId) ?? 0) - settlement.amountMinor);
       addPairDebt(settlement.toUserId, settlement.fromUserId, settlement.amountMinor);
@@ -99,8 +103,8 @@ export class SettlementService {
     };
   }
 
-  recordSettlement(payload: CreateSettlementPayload, requesterId: string): Settlement {
-    const group = this.groupRepo.findById(payload.groupId);
+  async recordSettlement(payload: CreateSettlementPayload, requesterId: string): Promise<Settlement> {
+    const group = await this.groupRepo.findById(payload.groupId);
     if (!group) throw new NotFoundError("Group not found");
     if (!group.memberIds.includes(requesterId)) {
       throw new ForbiddenError("You do not have access to this group");
@@ -119,8 +123,8 @@ export class SettlementService {
       note: payload.note?.trim() || null,
     });
 
-    const saved = this.settlementRepo.save(settlement);
-    this.eventBus.publish({
+    const saved = await this.settlementRepo.save(settlement);
+    await this.eventBus.publish({
       type: "SETTLEMENT_RECORDED",
       groupId: saved.groupId,
       fromUserId: saved.fromUserId,
@@ -131,8 +135,8 @@ export class SettlementService {
     return saved;
   }
 
-  listForGroup(groupId: string, requesterId: string): Settlement[] {
-    const group = this.groupRepo.findById(groupId);
+  async listForGroup(groupId: string, requesterId: string): Promise<Settlement[]> {
+    const group = await this.groupRepo.findById(groupId);
     if (!group) throw new NotFoundError("Group not found");
     if (!group.memberIds.includes(requesterId)) {
       throw new ForbiddenError("You do not have access to this group");

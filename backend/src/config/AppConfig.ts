@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 
-export type StorageMode = "sqlite" | "memory";
+export type StorageMode = "sqlite" | "memory" | "postgres";
 
 /** Singleton configuration manager (Proposal Pattern #5) */
 export class AppConfig {
@@ -10,6 +10,7 @@ export class AppConfig {
   public readonly isProduction: boolean;
   public readonly storageMode: StorageMode;
   public readonly dbPath: string;
+  public readonly databaseUrl: string | null;
   public readonly tokenSecret: string;
   public readonly tokenTtlMs: number;
   public readonly enableDemoSeed: boolean;
@@ -18,8 +19,20 @@ export class AppConfig {
   private constructor() {
     this.isProduction = process.env.NODE_ENV === "production";
     this.port = Number(process.env.PORT ?? 3001);
+    this.databaseUrl = process.env.DATABASE_URL ?? null;
+
     const mode = process.env.STORAGE_MODE;
-    this.storageMode = mode === "memory" ? "memory" : "sqlite";
+    if (mode === "memory" || mode === "sqlite" || mode === "postgres") {
+      this.storageMode = mode;
+    } else {
+      // Auto-select postgres when DATABASE_URL is configured (e.g. Render + Neon)
+      this.storageMode = this.databaseUrl ? "postgres" : "sqlite";
+    }
+
+    if (this.storageMode === "postgres" && !this.databaseUrl) {
+      throw new Error("DATABASE_URL environment variable is required when STORAGE_MODE=postgres");
+    }
+
     this.dbPath = process.env.DB_PATH ?? "./data/tracker.db";
 
     const envSecret = process.env.TOKEN_SECRET;
@@ -31,8 +44,8 @@ export class AppConfig {
       }
       this.tokenSecret = envSecret;
     } else {
-      // Never embed a fixed secret in source code; generate an ephemeral 256-bit key in dev
-      this.tokenSecret = envSecret && envSecret.length >= 16 ? envSecret : randomBytes(32).toString("hex");
+      this.tokenSecret =
+        envSecret && envSecret.length >= 16 ? envSecret : randomBytes(32).toString("hex");
     }
 
     const ttlHours = Number(process.env.TOKEN_TTL_HOURS ?? 24);
@@ -44,9 +57,18 @@ export class AppConfig {
         : !this.isProduction;
 
     const rawOrigins = process.env.ALLOWED_ORIGINS;
-    this.allowedOrigins = rawOrigins
-      ? rawOrigins.split(",").map((s) => s.trim()).filter(Boolean)
-      : ["http://localhost:5173", `http://localhost:${this.port}`];
+    if (rawOrigins) {
+      this.allowedOrigins = rawOrigins
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+    } else {
+      const defaults = ["http://localhost:5173", `http://localhost:${this.port}`];
+      if (process.env.RENDER_EXTERNAL_URL) {
+        defaults.push(process.env.RENDER_EXTERNAL_URL);
+      }
+      this.allowedOrigins = defaults;
+    }
   }
 
   public static getInstance(): AppConfig {

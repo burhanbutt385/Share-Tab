@@ -12,7 +12,7 @@ interface CategoryRow {
 export class SqliteCategoryRepository implements ICategoryRepository {
   constructor(private readonly db: DatabaseSync) {}
 
-  save(category: Category): Category {
+  async save(category: Category): Promise<Category> {
     this.db
       .prepare(
         `INSERT INTO categories (id, name, icon, user_id)
@@ -23,12 +23,12 @@ export class SqliteCategoryRepository implements ICategoryRepository {
     return new Category(category);
   }
 
-  findById(id: string): Category | null {
+  async findById(id: string): Promise<Category | null> {
     const row = this.db.prepare("SELECT * FROM categories WHERE id = ?").get(id) as CategoryRow | undefined;
     return row ? this.mapRow(row) : null;
   }
 
-  findAllForUser(userId: string): Category[] {
+  async findAllForUser(userId: string): Promise<Category[]> {
     const rows = this.db
       .prepare("SELECT * FROM categories WHERE user_id IS NULL OR user_id = ? ORDER BY name ASC")
       .all(userId) as unknown as CategoryRow[];

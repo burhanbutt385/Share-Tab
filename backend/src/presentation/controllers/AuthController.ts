@@ -48,9 +48,9 @@ export class AuthController {
     res.status(200).json({ user: req.user });
   };
 
-  lookupByEmail = (req: AuthenticatedRequest, res: Response): void => {
+  lookupByEmail = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     const email = typeof req.query.email === "string" ? req.query.email : "";
-    res.status(200).json({ user: this.userService.lookupByEmail(email) });
+    res.status(200).json({ user: await this.userService.lookupByEmail(email) });
   };
 
   seedDemo = async (req: AuthenticatedRequest, res: Response): Promise<void> => {

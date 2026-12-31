@@ -17,10 +17,10 @@ export class GroupService {
     private readonly validator: GroupValidator,
   ) {}
 
-  create(creatorId: string, input: CreateGroupInput): Group {
+  async create(creatorId: string, input: CreateGroupInput): Promise<Group> {
     const clean = this.validator.validateCreate(input, creatorId);
     for (const memberId of clean.memberIds) {
-      if (!this.userRepo.findById(memberId)) {
+      if (!(await this.userRepo.findById(memberId))) {
         throw new NotFoundError(`User ${memberId} not found`);
       }
     }
@@ -36,17 +36,17 @@ export class GroupService {
     return this.groupRepo.save(group);
   }
 
-  listForUser(userId: string): Group[] {
+  listForUser(userId: string): Promise<Group[]> {
     return this.groupRepo.findByUserId(userId);
   }
 
-  getById(groupId: string, requesterId: string): Group {
+  getById(groupId: string, requesterId: string): Promise<Group> {
     return this.requireMembership(groupId, requesterId);
   }
 
-  addMember(groupId: string, requesterId: string, userId: string): Group {
-    const group = this.requireMembership(groupId, requesterId);
-    if (!this.userRepo.findById(userId)) {
+  async addMember(groupId: string, requesterId: string, userId: string): Promise<Group> {
+    const group = await this.requireMembership(groupId, requesterId);
+    if (!(await this.userRepo.findById(userId))) {
       throw new NotFoundError("User not found");
     }
     if (!group.memberIds.includes(userId)) {
@@ -55,10 +55,10 @@ export class GroupService {
     return this.groupRepo.save(group);
   }
 
-  addMemberByEmail(groupId: string, requesterId: string, email: string): Group {
-    const group = this.requireMembership(groupId, requesterId);
+  async addMemberByEmail(groupId: string, requesterId: string, email: string): Promise<Group> {
+    const group = await this.requireMembership(groupId, requesterId);
     const normalized = assertValidEmail(email);
-    const target = this.userRepo.findByEmail(normalized);
+    const target = await this.userRepo.findByEmail(normalized);
     if (!target) {
       throw new NotFoundError("No user found with that email");
     }
@@ -68,8 +68,8 @@ export class GroupService {
     return this.groupRepo.save(group);
   }
 
-  removeMember(groupId: string, requesterId: string, userId: string): Group {
-    const group = this.requireMembership(groupId, requesterId);
+  async removeMember(groupId: string, requesterId: string, userId: string): Promise<Group> {
+    const group = await this.requireMembership(groupId, requesterId);
     if (!group.memberIds.includes(userId)) {
       throw new NotFoundError("User is not a member of this group");
     }
@@ -77,15 +77,14 @@ export class GroupService {
       throw new ValidationError("A group must keep at least one member");
     }
 
-    // Prevent removing a member who still owes or is owed money
     let net = 0;
-    for (const exp of this.expenseRepo.findByGroupId(groupId)) {
+    for (const exp of await this.expenseRepo.findByGroupId(groupId)) {
       if (exp.paidByUserId === userId) net += exp.amountMinor;
       for (const s of exp.splits) {
         if (s.userId === userId) net -= s.amountMinor;
       }
     }
-    for (const st of this.settlementRepo.findByGroupId(groupId)) {
+    for (const st of await this.settlementRepo.findByGroupId(groupId)) {
       if (st.fromUserId === userId) net += st.amountMinor;
       if (st.toUserId === userId) net -= st.amountMinor;
     }
@@ -97,8 +96,8 @@ export class GroupService {
     return this.groupRepo.save(group);
   }
 
-  private requireMembership(groupId: string, requesterId: string): Group {
-    const group = this.groupRepo.findById(groupId);
+  private async requireMembership(groupId: string, requesterId: string): Promise<Group> {
+    const group = await this.groupRepo.findById(groupId);
     if (!group) throw new NotFoundError("Group not found");
     if (!group.memberIds.includes(requesterId)) {
       throw new ForbiddenError("You do not have access to this group");

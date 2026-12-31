@@ -8,9 +8,9 @@ export class DomainEventBus implements IDomainEventBus {
     this.observers.push(observer);
   }
 
-  publish(event: DomainEvent): void {
+  async publish(event: DomainEvent): Promise<void> {
     for (const observer of this.observers) {
-      observer.onEvent(event);
+      await observer.onEvent(event);
     }
   }
 }

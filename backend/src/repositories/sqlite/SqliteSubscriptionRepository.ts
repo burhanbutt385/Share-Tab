@@ -29,7 +29,7 @@ interface SubscriptionRow {
 export class SqliteSubscriptionRepository implements ISubscriptionRepository {
   constructor(private readonly db: DatabaseSync) {}
 
-  save(sub: Subscription): Subscription {
+  async save(sub: Subscription): Promise<Subscription> {
     this.db
       .prepare(
         `INSERT INTO subscriptions (
@@ -71,21 +71,21 @@ export class SqliteSubscriptionRepository implements ISubscriptionRepository {
     return new Subscription(sub);
   }
 
-  findById(id: string): Subscription | null {
+  async findById(id: string): Promise<Subscription | null> {
     const row = this.db
       .prepare("SELECT * FROM subscriptions WHERE id = ?")
       .get(id) as SubscriptionRow | undefined;
     return row ? this.mapRow(row) : null;
   }
 
-  findByUserId(userId: string): Subscription[] {
+  async findByUserId(userId: string): Promise<Subscription[]> {
     const rows = this.db
       .prepare("SELECT * FROM subscriptions WHERE user_id = ? ORDER BY next_due_date ASC")
       .all(userId) as unknown as SubscriptionRow[];
     return rows.map((r) => this.mapRow(r));
   }
 
-  findDueShared(asOfDate: string): Subscription[] {
+  async findDueShared(asOfDate: string): Promise<Subscription[]> {
     const rows = this.db
       .prepare(
         "SELECT * FROM subscriptions WHERE active = 1 AND group_id IS NOT NULL AND next_due_date <= ?",
@@ -94,14 +94,14 @@ export class SqliteSubscriptionRepository implements ISubscriptionRepository {
     return rows.map((r) => this.mapRow(r));
   }
 
-  findAllActive(): Subscription[] {
+  async findAllActive(): Promise<Subscription[]> {
     const rows = this.db
       .prepare("SELECT * FROM subscriptions WHERE active = 1 ORDER BY next_due_date ASC")
       .all() as unknown as SubscriptionRow[];
     return rows.map((r) => this.mapRow(r));
   }
 
-  delete(id: string): void {
+  async delete(id: string): Promise<void> {
     this.db.prepare("DELETE FROM subscriptions WHERE id = ?").run(id);
   }
 

@@ -17,21 +17,21 @@ const DEFAULT_CATEGORIES: ReadonlyArray<{ id: string; name: string; icon: string
 export class CategoryService {
   constructor(private readonly categoryRepo: ICategoryRepository) {}
 
-  seedDefaults(): void {
+  async seedDefaults(): Promise<void> {
     for (const def of DEFAULT_CATEGORIES) {
-      if (!this.categoryRepo.findById(def.id)) {
-        this.categoryRepo.save(
+      if (!(await this.categoryRepo.findById(def.id))) {
+        await this.categoryRepo.save(
           new Category({ id: def.id, name: def.name, icon: def.icon, userId: null }),
         );
       }
     }
   }
 
-  listForUser(userId: string): Category[] {
+  listForUser(userId: string): Promise<Category[]> {
     return this.categoryRepo.findAllForUser(userId);
   }
 
-  create(userId: string, input: { name: string; icon?: string }): Category {
+  async create(userId: string, input: { name: string; icon?: string }): Promise<Category> {
     const name = assertNonEmpty(input.name, "category name");
     const icon = input.icon?.trim() || "tag";
     return this.categoryRepo.save(

@@ -19,15 +19,15 @@ export class ExpenseSplitService {
     private readonly eventBus: IDomainEventBus,
   ) {}
 
-  createExpense(payload: CreateExpensePayload, requesterId: string): Expense {
-    const group = this.groupRepo.findById(payload.groupId);
+  async createExpense(payload: CreateExpensePayload, requesterId: string): Promise<Expense> {
+    const group = await this.groupRepo.findById(payload.groupId);
     if (!group) throw new NotFoundError("Group not found");
     if (!group.memberIds.includes(requesterId)) {
       throw new ForbiddenError("You do not have access to this group");
     }
 
     this.validator.validate(payload, group);
-    if (!this.categoryRepo.findById(payload.categoryId)) {
+    if (!(await this.categoryRepo.findById(payload.categoryId))) {
       throw new NotFoundError("Category not found");
     }
 
@@ -50,8 +50,8 @@ export class ExpenseSplitService {
       createdAt: new Date().toISOString(),
     });
 
-    const saved = this.expenseRepo.save(expense);
-    this.eventBus.publish({
+    const saved = await this.expenseRepo.save(expense);
+    await this.eventBus.publish({
       type: "EXPENSE_CREATED",
       groupId: saved.groupId,
       description: saved.description,
@@ -63,8 +63,8 @@ export class ExpenseSplitService {
     return saved;
   }
 
-  listForGroup(groupId: string, requesterId: string): Expense[] {
-    const group = this.groupRepo.findById(groupId);
+  async listForGroup(groupId: string, requesterId: string): Promise<Expense[]> {
+    const group = await this.groupRepo.findById(groupId);
     if (!group) throw new NotFoundError("Group not found");
     if (!group.memberIds.includes(requesterId)) {
       throw new ForbiddenError("You do not have access to this group");
@@ -72,13 +72,13 @@ export class ExpenseSplitService {
     return this.expenseRepo.findByGroupId(groupId);
   }
 
-  deleteExpense(expenseId: string, requesterId: string): void {
-    const existing = this.expenseRepo.findById(expenseId);
+  async deleteExpense(expenseId: string, requesterId: string): Promise<void> {
+    const existing = await this.expenseRepo.findById(expenseId);
     if (!existing) throw new NotFoundError("Expense not found");
-    const group = this.groupRepo.findById(existing.groupId);
+    const group = await this.groupRepo.findById(existing.groupId);
     if (!group || !group.memberIds.includes(requesterId)) {
       throw new ForbiddenError("You do not have access to delete this expense");
     }
-    this.expenseRepo.delete(expenseId);
+    await this.expenseRepo.delete(expenseId);
   }
 }
