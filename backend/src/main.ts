@@ -1,7 +1,25 @@
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import { AppConfig } from "./config/AppConfig.js";
 import { createContainer } from "./container.js";
 
+/** Load local .env files (repo root or backend dir) using Node 24's built-in loader without overwriting explicit env vars */
+function loadLocalEnv(): void {
+  const candidates = [
+    resolve(import.meta.dirname, "../.env.local"),
+    resolve(import.meta.dirname, "../.env"),
+    resolve(import.meta.dirname, "../../.env.local"),
+    resolve(import.meta.dirname, "../../.env"),
+  ];
+  for (const filePath of candidates) {
+    if (existsSync(filePath)) {
+      process.loadEnvFile(filePath);
+    }
+  }
+}
+
 async function start(): Promise<void> {
+  loadLocalEnv();
   const config = AppConfig.getInstance();
   const container = await createContainer();
 

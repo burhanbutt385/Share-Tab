@@ -93,10 +93,12 @@ namespace ShareTabLauncher
                     storageMode = "memory";
                 else if (string.Equals(arg, "--sqlite", StringComparison.OrdinalIgnoreCase))
                     storageMode = "sqlite";
+                else if (string.Equals(arg, "--postgres", StringComparison.OrdinalIgnoreCase))
+                    storageMode = "postgres";
                 else if (string.Equals(arg, "--no-browser", StringComparison.OrdinalIgnoreCase))
                     noBrowser = true;
             }
-            if (string.IsNullOrWhiteSpace(storageMode)) storageMode = "sqlite";
+            string storageLabel = string.IsNullOrWhiteSpace(storageMode) ? "auto (.env)" : storageMode;
 
             string baseUrl = "http://localhost:" + port;
             string healthUrl = baseUrl + "/api/health";
@@ -149,11 +151,12 @@ namespace ShareTabLauncher
                 CreateNoWindow = false
             };
             psi.EnvironmentVariables["PORT"] = port;
-            psi.EnvironmentVariables["STORAGE_MODE"] = storageMode;
+            if (!string.IsNullOrWhiteSpace(storageMode))
+                psi.EnvironmentVariables["STORAGE_MODE"] = storageMode;
 
             try
             {
-                Console.WriteLine("Starting ShareTab (storage=" + storageMode + ")...");
+                Console.WriteLine("Starting ShareTab (storage=" + storageLabel + ")...");
                 _serverProcess = Process.Start(psi);
                 AttachKillOnCloseJob(_serverProcess);
             }
@@ -186,7 +189,7 @@ namespace ShareTabLauncher
             Console.WriteLine("============================================================");
             Console.WriteLine("  ShareTab — Subscription & Bill Splitter Tracker RUNNING");
             Console.WriteLine("  URL     : " + baseUrl);
-            Console.WriteLine("  Storage : " + storageMode + " (pass --memory to demo swap)");
+            Console.WriteLine("  Storage : " + storageLabel + " (pass --memory or --sqlite to swap)");
             Console.WriteLine("  Stop    : Close this window or press Ctrl+C");
             Console.WriteLine("============================================================");
             Console.WriteLine();
