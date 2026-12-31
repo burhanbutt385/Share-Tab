@@ -7,7 +7,7 @@ import type { ReminderService } from "./ReminderService.js";
 import type { SubscriptionService } from "./SubscriptionService.js";
 import type { AuthResult, UserService } from "./UserService.js";
 
-/** Seeds realistic sample data for live viva demos (idempotent if demo user already exists) */
+/** Seeds realistic sample data for live viva demos (only enabled when AppConfig.enableDemoSeed is true) */
 export class DemoSeedService {
   constructor(
     private readonly userRepo: IUserRepository,
@@ -19,7 +19,7 @@ export class DemoSeedService {
     private readonly reminderService: ReminderService,
   ) {}
 
-  seedDemo(todayIso: string): AuthResult {
+  async seedDemo(todayIso: string): Promise<AuthResult> {
     this.categoryService.seedDefaults();
 
     const existing = this.userRepo.findByEmail("burhan@demo.local");
@@ -27,17 +27,17 @@ export class DemoSeedService {
       return this.userService.login({ email: "burhan@demo.local", password: "password123" });
     }
 
-    const burhan = this.userService.register({
+    const burhan = await this.userService.register({
       name: "Burhan Butt",
       email: "burhan@demo.local",
       password: "password123",
     });
-    const ali = this.userService.register({
+    const ali = await this.userService.register({
       name: "Ali Khan",
       email: "ali@demo.local",
       password: "password123",
     });
-    const sara = this.userService.register({
+    const sara = await this.userService.register({
       name: "Sara Ahmed",
       email: "sara@demo.local",
       password: "password123",
@@ -56,7 +56,6 @@ export class DemoSeedService {
       .toISOString()
       .slice(0, 10);
 
-    // Personal subscriptions
     this.subscriptionService.create(burhan.user.id, {
       name: "Spotify Duo",
       amountMinor: 1499,
@@ -76,7 +75,6 @@ export class DemoSeedService {
       reminderDaysBefore: 7,
     });
 
-    // Shared subscription due today (ready for auto-billing demo!)
     this.subscriptionService.create(burhan.user.id, {
       name: "Netflix Family 4K",
       amountMinor: 2299,
@@ -95,33 +93,36 @@ export class DemoSeedService {
       ],
     });
 
-    // Expenses demonstrating classic A -> B -> C debt simplification:
-    // Ali pays $100 for Burhan + Ali (Burhan owes Ali $50)
-    this.expenseService.createExpense({
-      groupId: roommates.id,
-      paidByUserId: ali.user.id,
-      description: "Weekly Groceries",
-      amountMinor: 10000,
-      currency: "USD",
-      categoryId: "cat-food",
-      splitType: SplitType.EQUAL,
-      expenseDate: todayIso,
-      splitInputs: [{ userId: burhan.user.id }, { userId: ali.user.id }],
-    });
-    // Sara pays $100 for Ali + Sara (Ali owes Sara $50) -> Simplified: Burhan pays Sara $50 directly!
-    this.expenseService.createExpense({
-      groupId: roommates.id,
-      paidByUserId: sara.user.id,
-      description: "Internet & WiFi Fiber",
-      amountMinor: 10000,
-      currency: "USD",
-      categoryId: "cat-utilities",
-      splitType: SplitType.EQUAL,
-      expenseDate: todayIso,
-      splitInputs: [{ userId: ali.user.id }, { userId: sara.user.id }],
-    });
+    this.expenseService.createExpense(
+      {
+        groupId: roommates.id,
+        paidByUserId: ali.user.id,
+        description: "Weekly Groceries",
+        amountMinor: 10000,
+        currency: "USD",
+        categoryId: "cat-food",
+        splitType: SplitType.EQUAL,
+        expenseDate: todayIso,
+        splitInputs: [{ userId: burhan.user.id }, { userId: ali.user.id }],
+      },
+      ali.user.id,
+    );
+    this.expenseService.createExpense(
+      {
+        groupId: roommates.id,
+        paidByUserId: sara.user.id,
+        description: "Internet & WiFi Fiber",
+        amountMinor: 10000,
+        currency: "USD",
+        categoryId: "cat-utilities",
+        splitType: SplitType.EQUAL,
+        expenseDate: todayIso,
+        splitInputs: [{ userId: ali.user.id }, { userId: sara.user.id }],
+      },
+      sara.user.id,
+    );
 
-    this.reminderService.generateUpcomingReminders(todayIso);
+    this.reminderService.generateUpcomingReminders(todayIso, burhan.user.id);
     return burhan;
   }
 }

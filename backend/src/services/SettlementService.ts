@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { NotFoundError, Settlement, type CurrencyCode } from "../models/index.js";
+import { ForbiddenError, NotFoundError, Settlement, type CurrencyCode } from "../models/index.js";
 import type { IDomainEventBus } from "../patterns/observers/index.js";
 import type {
   IExpenseRepository,
@@ -32,9 +32,12 @@ export class SettlementService {
     private readonly eventBus: IDomainEventBus,
   ) {}
 
-  getGroupBalances(groupId: string): GroupBalanceReport {
+  getGroupBalances(groupId: string, requesterId: string): GroupBalanceReport {
     const group = this.groupRepo.findById(groupId);
     if (!group) throw new NotFoundError("Group not found");
+    if (!group.memberIds.includes(requesterId)) {
+      throw new ForbiddenError("You do not have access to this group");
+    }
 
     const net = new Map<string, number>();
     for (const memberId of group.memberIds) {
@@ -71,7 +74,6 @@ export class SettlementService {
     for (const settlement of this.settlementRepo.findByGroupId(groupId)) {
       net.set(settlement.fromUserId, (net.get(settlement.fromUserId) ?? 0) + settlement.amountMinor);
       net.set(settlement.toUserId, (net.get(settlement.toUserId) ?? 0) - settlement.amountMinor);
-      // Paying a settlement reduces debt from fromUser -> toUser
       addPairDebt(settlement.toUserId, settlement.fromUserId, settlement.amountMinor);
     }
 
@@ -97,9 +99,12 @@ export class SettlementService {
     };
   }
 
-  recordSettlement(payload: CreateSettlementPayload): Settlement {
+  recordSettlement(payload: CreateSettlementPayload, requesterId: string): Settlement {
     const group = this.groupRepo.findById(payload.groupId);
     if (!group) throw new NotFoundError("Group not found");
+    if (!group.memberIds.includes(requesterId)) {
+      throw new ForbiddenError("You do not have access to this group");
+    }
 
     this.validator.validate(payload, group);
 
@@ -126,8 +131,12 @@ export class SettlementService {
     return saved;
   }
 
-  listForGroup(groupId: string): Settlement[] {
-    if (!this.groupRepo.findById(groupId)) throw new NotFoundError("Group not found");
+  listForGroup(groupId: string, requesterId: string): Settlement[] {
+    const group = this.groupRepo.findById(groupId);
+    if (!group) throw new NotFoundError("Group not found");
+    if (!group.memberIds.includes(requesterId)) {
+      throw new ForbiddenError("You do not have access to this group");
+    }
     return this.settlementRepo.findByGroupId(groupId);
   }
 }

@@ -6,3 +6,4 @@ export * from "./InMemoryExpenseRepository.js";
 export * from "./InMemorySettlementRepository.js";
 export * from "./InMemoryReminderRepository.js";
 export * from "./InMemoryNotificationRepository.js";
+export * from "./InMemoryTransactionRunner.js";

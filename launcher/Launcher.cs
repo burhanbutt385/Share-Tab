@@ -9,12 +9,68 @@ namespace SubSplitLauncher
 {
     internal static class Program
     {
+        private const int JobObjectExtendedLimitInformation = 9;
+        private const uint JobObjectLimitKillOnJobClose = 0x2000;
+
         private delegate bool ConsoleCtrlDelegate(int ctrlType);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct JOBOBJECT_BASIC_LIMIT_INFORMATION
+        {
+            public long PerProcessUserTimeLimit;
+            public long PerJobUserTimeLimit;
+            public uint LimitFlags;
+            public UIntPtr MinimumWorkingSetSize;
+            public UIntPtr MaximumWorkingSetSize;
+            public uint ActiveProcessLimit;
+            public IntPtr Affinity;
+            public uint PriorityClass;
+            public uint SchedulingClass;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct IO_COUNTERS
+        {
+            public ulong ReadOperationCount;
+            public ulong WriteOperationCount;
+            public ulong OtherOperationCount;
+            public ulong ReadTransferCount;
+            public ulong WriteTransferCount;
+            public ulong OtherTransferCount;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+        {
+            public JOBOBJECT_BASIC_LIMIT_INFORMATION BasicLimitInformation;
+            public IO_COUNTERS IoInfo;
+            public UIntPtr ProcessMemoryLimit;
+            public UIntPtr JobMemoryLimit;
+            public UIntPtr PeakProcessMemoryUsed;
+            public UIntPtr PeakJobMemoryUsed;
+        }
 
         [DllImport("Kernel32")]
         private static extern bool SetConsoleCtrlHandler(ConsoleCtrlDelegate handler, bool add);
 
+        [DllImport("Kernel32", CharSet = CharSet.Unicode)]
+        private static extern IntPtr CreateJobObject(IntPtr lpJobAttributes, string lpName);
+
+        [DllImport("Kernel32")]
+        private static extern bool SetInformationJobObject(
+            IntPtr hJob,
+            int infoClass,
+            IntPtr lpJobObjectInfo,
+            uint cbJobObjectInfoLength);
+
+        [DllImport("Kernel32")]
+        private static extern bool AssignProcessToJobObject(IntPtr hJob, IntPtr hProcess);
+
+        [DllImport("Kernel32")]
+        private static extern bool CloseHandle(IntPtr hObject);
+
         private static Process _serverProcess;
+        private static IntPtr _jobHandle = IntPtr.Zero;
         private static ConsoleCtrlDelegate _ctrlHandler;
 
         private static int Main(string[] args)
@@ -99,6 +155,7 @@ namespace SubSplitLauncher
             {
                 Console.WriteLine("Starting SubSplit Tracker (storage=" + storageMode + ")...");
                 _serverProcess = Process.Start(psi);
+                AttachKillOnCloseJob(_serverProcess);
             }
             catch (Exception ex)
             {
@@ -137,7 +194,37 @@ namespace SubSplitLauncher
             if (!noBrowser) OpenBrowser(baseUrl);
 
             _serverProcess.WaitForExit();
+            StopServer();
             return _serverProcess.ExitCode;
+        }
+
+        private static void AttachKillOnCloseJob(Process child)
+        {
+            if (child == null) return;
+            IntPtr job = CreateJobObject(IntPtr.Zero, null);
+            if (job == IntPtr.Zero) return;
+
+            var info = new JOBOBJECT_EXTENDED_LIMIT_INFORMATION();
+            info.BasicLimitInformation.LimitFlags = JobObjectLimitKillOnJobClose;
+            int length = Marshal.SizeOf(typeof(JOBOBJECT_EXTENDED_LIMIT_INFORMATION));
+            IntPtr ptr = Marshal.AllocHGlobal(length);
+            try
+            {
+                Marshal.StructureToPtr(info, ptr, false);
+                if (SetInformationJobObject(job, JobObjectExtendedLimitInformation, ptr, (uint)length)
+                    && AssignProcessToJobObject(job, child.Handle))
+                {
+                    _jobHandle = job;
+                }
+                else
+                {
+                    CloseHandle(job);
+                }
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(ptr);
+            }
         }
 
         private static bool IsHealthy(string healthUrl)
@@ -202,6 +289,12 @@ namespace SubSplitLauncher
             catch
             {
                 // Best-effort cleanup on exit
+            }
+
+            if (_jobHandle != IntPtr.Zero)
+            {
+                CloseHandle(_jobHandle);
+                _jobHandle = IntPtr.Zero;
             }
         }
 

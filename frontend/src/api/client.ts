@@ -16,11 +16,19 @@ import type {
   Subscription,
 } from "../types";
 
-async function request<T>(path: string, token: string | null, init?: RequestInit): Promise<T> {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (token) headers.Authorization = `Bearer ${token}`;
-
-  const res = await fetch(path, { ...init, headers });
+/**
+ * Pure presentation HTTP client using HttpOnly cookie sessions (credentials: "include").
+ * Never touches localStorage for auth tokens.
+ */
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, {
+    ...init,
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...(init?.headers ?? {}),
+    },
+  });
   if (res.status === 204) return undefined as T;
 
   const data = (await res.json()) as T & { error?: string };
@@ -31,89 +39,90 @@ async function request<T>(path: string, token: string | null, init?: RequestInit
 }
 
 export const api = {
-  health: () => request<{ status: string; storageMode: string }>("/api/health", null),
+  health: () =>
+    request<{ status: string; storageMode: string; demoEnabled: boolean }>("/api/health"),
 
   register: (body: { name: string; email: string; password: string }) =>
-    request<{ token: string; user: PublicUser }>("/api/auth/register", null, {
+    request<{ user: PublicUser }>("/api/auth/register", {
       method: "POST",
       body: JSON.stringify(body),
     }),
 
   login: (body: { email: string; password: string }) =>
-    request<{ token: string; user: PublicUser }>("/api/auth/login", null, {
+    request<{ user: PublicUser }>("/api/auth/login", {
       method: "POST",
       body: JSON.stringify(body),
     }),
 
+  logout: () => request<void>("/api/auth/logout", { method: "POST" }),
+
   seedDemo: () =>
-    request<{ token: string; user: PublicUser }>("/api/demo/seed", null, {
+    request<{ user: PublicUser }>("/api/demo/seed", {
       method: "POST",
       body: JSON.stringify({}),
     }),
 
-  me: (token: string) => request<{ user: PublicUser }>("/api/auth/me", token),
-  listUsers: (token: string) => request<{ users: PublicUser[] }>("/api/users", token),
-  listCategories: (token: string) => request<{ categories: Category[] }>("/api/categories", token),
+  me: () => request<{ user: PublicUser }>("/api/auth/me"),
 
-  listSubscriptions: (token: string) =>
-    request<{ subscriptions: Subscription[]; summaries: SpendSummary[] }>("/api/subscriptions", token),
+  lookupUserByEmail: (email: string) =>
+    request<{ user: PublicUser }>(`/api/users/lookup?email=${encodeURIComponent(email)}`),
 
-  createSubscription: (
-    token: string,
-    body: {
-      name: string;
-      amountMinor: number;
-      currency: CurrencyCode;
-      billingCycle: BillingCycle;
-      nextDueDate: string;
-      categoryId: string;
-      reminderDaysBefore: number;
-      groupId?: string | null;
-      payerUserId?: string | null;
-      splitType?: SplitType | null;
-      splitInputs?: SplitInput[] | null;
-    },
-  ) =>
-    request<{ subscription: Subscription }>("/api/subscriptions", token, {
+  listCategories: () => request<{ categories: Category[] }>("/api/categories"),
+
+  listSubscriptions: () =>
+    request<{ subscriptions: Subscription[]; summaries: SpendSummary[] }>("/api/subscriptions"),
+
+  createSubscription: (body: {
+    name: string;
+    amountMinor: number;
+    currency: CurrencyCode;
+    billingCycle: BillingCycle;
+    nextDueDate: string;
+    categoryId: string;
+    reminderDaysBefore: number;
+    groupId?: string | null;
+    payerUserId?: string | null;
+    splitType?: SplitType | null;
+    splitInputs?: SplitInput[] | null;
+  }) =>
+    request<{ subscription: Subscription }>("/api/subscriptions", {
       method: "POST",
       body: JSON.stringify(body),
     }),
 
-  updateSubscription: (token: string, id: string, patch: Partial<Subscription>) =>
-    request<{ subscription: Subscription }>(`/api/subscriptions/${id}`, token, {
+  updateSubscription: (id: string, patch: Partial<Subscription>) =>
+    request<{ subscription: Subscription }>(`/api/subscriptions/${id}`, {
       method: "PUT",
       body: JSON.stringify(patch),
     }),
 
-  deleteSubscription: (token: string, id: string) =>
-    request<void>(`/api/subscriptions/${id}`, token, { method: "DELETE" }),
+  deleteSubscription: (id: string) =>
+    request<void>(`/api/subscriptions/${id}`, { method: "DELETE" }),
 
-  processDueSubscriptions: (token: string) =>
-    request<{ generatedExpenses: Expense[]; asOfDate: string }>(
-      "/api/subscriptions/process-due",
-      token,
-      { method: "POST", body: JSON.stringify({}) },
-    ),
+  processDueSubscriptions: () =>
+    request<{ generatedExpenses: Expense[]; asOfDate: string }>("/api/subscriptions/process-due", {
+      method: "POST",
+      body: JSON.stringify({}),
+    }),
 
-  listGroups: (token: string) => request<{ groups: Group[] }>("/api/groups", token),
+  listGroups: () => request<{ groups: Group[]; members: PublicUser[] }>("/api/groups"),
 
-  createGroup: (token: string, body: { name: string; currency: CurrencyCode; memberIds: string[] }) =>
-    request<{ group: Group }>("/api/groups", token, {
+  createGroup: (body: { name: string; currency: CurrencyCode; memberIds: string[] }) =>
+    request<{ group: Group; members: PublicUser[] }>("/api/groups", {
       method: "POST",
       body: JSON.stringify(body),
     }),
 
-  addGroupMember: (token: string, groupId: string, userId: string) =>
-    request<{ group: Group }>(`/api/groups/${groupId}/members`, token, {
+  addGroupMemberByEmail: (groupId: string, email: string) =>
+    request<{ group: Group; members: PublicUser[] }>(`/api/groups/${groupId}/members`, {
       method: "POST",
-      body: JSON.stringify({ userId }),
+      body: JSON.stringify({ email }),
     }),
 
-  listExpenses: (token: string, groupId: string) =>
-    request<{ expenses: Expense[] }>(`/api/groups/${groupId}/expenses`, token),
+  listExpenses: (groupId: string) =>
+    request<{ expenses: Expense[] }>(`/api/groups/${groupId}/expenses`),
 
   createExpense: (
-    token: string,
     groupId: string,
     body: {
       paidByUserId: string;
@@ -126,19 +135,18 @@ export const api = {
       splitInputs: SplitInput[];
     },
   ) =>
-    request<{ expense: Expense }>(`/api/groups/${groupId}/expenses`, token, {
+    request<{ expense: Expense }>(`/api/groups/${groupId}/expenses`, {
       method: "POST",
       body: JSON.stringify(body),
     }),
 
-  getBalances: (token: string, groupId: string) =>
-    request<GroupBalanceReport>(`/api/groups/${groupId}/balances`, token),
+  getBalances: (groupId: string) =>
+    request<GroupBalanceReport>(`/api/groups/${groupId}/balances`),
 
-  listSettlements: (token: string, groupId: string) =>
-    request<{ settlements: Settlement[] }>(`/api/groups/${groupId}/settlements`, token),
+  listSettlements: (groupId: string) =>
+    request<{ settlements: Settlement[] }>(`/api/groups/${groupId}/settlements`),
 
   recordSettlement: (
-    token: string,
     groupId: string,
     body: {
       fromUserId: string;
@@ -148,30 +156,28 @@ export const api = {
       note?: string;
     },
   ) =>
-    request<{ settlement: Settlement }>(`/api/groups/${groupId}/settlements`, token, {
+    request<{ settlement: Settlement }>(`/api/groups/${groupId}/settlements`, {
       method: "POST",
       body: JSON.stringify(body),
     }),
 
-  getDashboardReport: (token: string) =>
-    request<DashboardReport>("/api/reports/dashboard", token),
+  getDashboardReport: () => request<DashboardReport>("/api/reports/dashboard"),
 
-  listReminders: (token: string) => request<{ reminders: Reminder[] }>("/api/reminders", token),
+  listReminders: () => request<{ reminders: Reminder[] }>("/api/reminders"),
 
-  checkReminders: (token: string) =>
-    request<{ createdReminders: Reminder[] }>("/api/reminders/check", token, {
+  checkReminders: () =>
+    request<{ createdReminders: Reminder[] }>("/api/reminders/check", {
       method: "POST",
       body: JSON.stringify({}),
     }),
 
-  acknowledgeReminder: (token: string, id: string) =>
-    request<{ reminder: Reminder }>(`/api/reminders/${id}/ack`, token, { method: "POST" }),
+  acknowledgeReminder: (id: string) =>
+    request<{ reminder: Reminder }>(`/api/reminders/${id}/ack`, { method: "POST" }),
 
-  listNotifications: (token: string) =>
-    request<{ notifications: NotificationItem[] }>("/api/notifications", token),
+  listNotifications: () => request<{ notifications: NotificationItem[] }>("/api/notifications"),
 
-  markNotificationRead: (token: string, id: string) =>
-    request<{ notification: NotificationItem }>(`/api/notifications/${id}/read`, token, {
+  markNotificationRead: (id: string) =>
+    request<{ notification: NotificationItem }>(`/api/notifications/${id}/read`, {
       method: "POST",
     }),
 };

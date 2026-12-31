@@ -153,3 +153,12 @@ export function majorToMinor(raw: string): number {
   if (!Number.isFinite(parsed)) return 0;
   return Math.round(parsed * 100);
 }
+
+/** Local timezone YYYY-MM-DD (avoids UTC midnight date drift in UTC+5 etc.) */
+export function todayLocalIso(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}

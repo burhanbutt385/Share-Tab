@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NotFoundError, Reminder } from "../models/index.js";
 import type { IDomainEventBus } from "../patterns/observers/index.js";
 import type { IReminderRepository, ISubscriptionRepository } from "../repositories/interfaces/index.js";
+import { assertIsoDate } from "../validators/index.js";
 import type { BillingCycleCalculator } from "./BillingCycleCalculator.js";
 
 export class ReminderService {
@@ -12,9 +13,12 @@ export class ReminderService {
     private readonly eventBus: IDomainEventBus,
   ) {}
 
-  /** Evaluates active subscriptions due within each subscription's reminderDaysBefore window */
-  generateUpcomingReminders(asOfDate: string): Reminder[] {
-    const activeSubs = this.subscriptionRepo.findAllActive();
+  /** Evaluates active subscriptions due within reminderDaysBefore (scoped when ownerUserId is provided) */
+  generateUpcomingReminders(asOfDate: string, ownerUserId?: string): Reminder[] {
+    assertIsoDate(asOfDate, "asOfDate");
+    const activeSubs = this.subscriptionRepo
+      .findAllActive()
+      .filter((s) => (ownerUserId ? s.userId === ownerUserId : true));
     const created: Reminder[] = [];
 
     for (const sub of activeSubs) {

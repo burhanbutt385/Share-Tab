@@ -26,7 +26,7 @@ export class SqliteExpenseRepository implements IExpenseRepository {
   constructor(private readonly db: DatabaseSync) {}
 
   save(expense: Expense): Expense {
-    this.db.exec("BEGIN");
+    this.db.exec("SAVEPOINT sp_save_expense");
     try {
       this.db
         .prepare(
@@ -63,9 +63,10 @@ export class SqliteExpenseRepository implements IExpenseRepository {
       for (const split of expense.splits) {
         insertSplit.run(expense.id, split.userId, split.amountMinor);
       }
-      this.db.exec("COMMIT");
+      this.db.exec("RELEASE SAVEPOINT sp_save_expense");
     } catch (err) {
-      this.db.exec("ROLLBACK");
+      this.db.exec("ROLLBACK TO SAVEPOINT sp_save_expense");
+      this.db.exec("RELEASE SAVEPOINT sp_save_expense");
       throw err;
     }
     return new Expense(expense);

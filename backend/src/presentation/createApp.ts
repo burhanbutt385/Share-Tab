@@ -12,6 +12,8 @@ import type { SettlementController } from "./controllers/SettlementController.js
 import type { SubscriptionController } from "./controllers/SubscriptionController.js";
 import { createAuthMiddleware } from "./middleware/authMiddleware.js";
 import { errorMiddleware } from "./middleware/errorMiddleware.js";
+import { createRateLimiter } from "./middleware/rateLimitMiddleware.js";
+import { securityHeadersMiddleware } from "./middleware/securityHeadersMiddleware.js";
 
 export interface AppControllers {
   auth: AuthController;
@@ -22,29 +24,63 @@ export interface AppControllers {
   reports: ReportController;
 }
 
+export interface CreateAppOptions {
+  storageMode: StorageMode;
+  enableDemoSeed: boolean;
+  allowedOrigins: string[];
+  authRateLimitMax: number;
+}
+
 export function createApp(
   controllers: AppControllers,
   userService: UserService,
-  storageMode: StorageMode,
+  options: CreateAppOptions,
 ): Express {
   const app = express();
-  app.use(cors());
-  app.use(express.json());
+  app.disable("x-powered-by");
+  app.use(securityHeadersMiddleware);
+
+  const allowSet = new Set(options.allowedOrigins);
+  app.use(
+    cors({
+      origin: (origin, callback) => {
+        // Allow same-origin / non-browser requests (no Origin header) and explicitly allowed origins
+        if (!origin || allowSet.has(origin)) {
+          callback(null, true);
+          return;
+        }
+        callback(null, false);
+      },
+      credentials: true,
+    }),
+  );
+  app.use(express.json({ limit: "64kb" }));
 
   const requireAuth = createAuthMiddleware(userService);
-
-  app.get("/api/health", (_req, res) => {
-    res.status(200).json({ status: "ok", storageMode });
+  const authRateLimit = createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    maxRequests: options.authRateLimitMax,
   });
 
-  // Public auth & demo seed routes
-  app.post("/api/auth/register", controllers.auth.register);
-  app.post("/api/auth/login", controllers.auth.login);
-  app.post("/api/demo/seed", controllers.auth.seedDemo);
+  app.get("/api/health", (_req, res) => {
+    res.status(200).json({
+      status: "ok",
+      storageMode: options.storageMode,
+      demoEnabled: options.enableDemoSeed,
+    });
+  });
+
+  // Public auth routes (rate-limited)
+  app.post("/api/auth/register", authRateLimit, controllers.auth.register);
+  app.post("/api/auth/login", authRateLimit, controllers.auth.login);
+  app.post("/api/auth/logout", controllers.auth.logout);
+  if (options.enableDemoSeed) {
+    app.post("/api/demo/seed", authRateLimit, controllers.auth.seedDemo);
+  }
 
   // Authenticated routes
   app.get("/api/auth/me", requireAuth, controllers.auth.me);
-  app.get("/api/users", requireAuth, controllers.auth.listUsers);
+  app.get("/api/users/lookup", requireAuth, controllers.auth.lookupByEmail);
 
   app.get("/api/categories", requireAuth, controllers.subscriptions.listCategories);
   app.post("/api/categories", requireAuth, controllers.subscriptions.createCategory);

@@ -6,3 +6,4 @@ export * from "./IExpenseRepository.js";
 export * from "./ISettlementRepository.js";
 export * from "./IReminderRepository.js";
 export * from "./INotificationRepository.js";
+export * from "./ITransactionRunner.js";

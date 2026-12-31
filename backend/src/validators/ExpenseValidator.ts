@@ -28,6 +28,11 @@ export class ExpenseValidator {
     assertNonEmpty(payload.description, "description");
     assertPositiveInt(payload.amountMinor, "amountMinor");
     assertCurrency(payload.currency);
+    if (payload.currency !== group.currency) {
+      throw new ValidationError(
+        `Expense currency (${payload.currency}) must match group currency (${group.currency})`,
+      );
+    }
     assertNonEmpty(payload.categoryId, "categoryId");
     assertIsoDate(payload.expenseDate, "expenseDate");
 

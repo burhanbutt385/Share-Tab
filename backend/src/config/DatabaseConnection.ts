@@ -105,6 +105,13 @@ CREATE TABLE IF NOT EXISTS notifications (
   read INTEGER NOT NULL,
   created_at TEXT NOT NULL
 );
+
+CREATE INDEX IF NOT EXISTS idx_subscriptions_user_id ON subscriptions(user_id);
+CREATE INDEX IF NOT EXISTS idx_subscriptions_due_shared ON subscriptions(active, group_id, next_due_date);
+CREATE INDEX IF NOT EXISTS idx_expenses_group_id ON expenses(group_id);
+CREATE INDEX IF NOT EXISTS idx_settlements_group_id ON settlements(group_id);
+CREATE INDEX IF NOT EXISTS idx_reminders_user_id ON reminders(user_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_user_id ON notifications(user_id);
 `;
 
 /** Singleton SQLite database connection manager (Proposal Pattern #5) */
@@ -119,6 +126,10 @@ export class DatabaseConnection {
       mkdirSync(dirname(dbPath), { recursive: true });
     }
     this.db = new DatabaseSync(dbPath);
+    this.db.exec("PRAGMA busy_timeout = 5000;");
+    if (dbPath !== ":memory:") {
+      this.db.exec("PRAGMA journal_mode = WAL;");
+    }
     this.db.exec(SCHEMA_SQL);
   }
 

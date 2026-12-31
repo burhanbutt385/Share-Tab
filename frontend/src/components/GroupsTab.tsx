@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Plus, Receipt, Users } from "lucide-react";
+import { Plus, Receipt, UserPlus, Users } from "lucide-react";
 import { api } from "../api/client";
 import {
   formatMoney,
   majorToMinor,
+  todayLocalIso,
   type Category,
   type CurrencyCode,
   type Expense,
@@ -14,9 +15,8 @@ import {
 } from "../types";
 
 interface GroupsTabProps {
-  token: string;
   currentUser: PublicUser;
-  users: PublicUser[];
+  members: PublicUser[];
   groups: Group[];
   categories: Category[];
   selectedGroupId: string | null;
@@ -26,9 +26,8 @@ interface GroupsTabProps {
 }
 
 export function GroupsTab({
-  token,
   currentUser,
-  users,
+  members,
   groups,
   categories,
   selectedGroupId,
@@ -38,7 +37,7 @@ export function GroupsTab({
 }: GroupsTabProps) {
   const [groupName, setGroupName] = useState("");
   const [groupCurrency, setGroupCurrency] = useState<CurrencyCode>("USD");
-  const [selectedMembers, setSelectedMembers] = useState<string[]>([currentUser.id]);
+  const [inviteEmail, setInviteEmail] = useState("");
 
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [description, setDescription] = useState("");
@@ -50,7 +49,9 @@ export function GroupsTab({
   const [includedUsers, setIncludedUsers] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
 
-  const userNames = new Map(users.map((u) => [u.id, u.name]));
+  const userNames = new Map<string, string>([[currentUser.id, currentUser.name]]);
+  for (const m of members) userNames.set(m.id, m.name);
+
   const activeGroup = groups.find((g) => g.id === selectedGroupId) ?? groups[0] ?? null;
 
   useEffect(() => {
@@ -66,26 +67,42 @@ export function GroupsTab({
     }
     setIncludedUsers(defaults);
     setSplitValues(vals);
-    setPaidByUserId(activeGroup.memberIds.includes(currentUser.id) ? currentUser.id : activeGroup.memberIds[0]);
+    setPaidByUserId(
+      activeGroup.memberIds.includes(currentUser.id) ? currentUser.id : activeGroup.memberIds[0],
+    );
 
-    api.listExpenses(token, activeGroup.id).then((res) => setExpenses(res.expenses)).catch(() => {});
-  }, [activeGroup?.id, token, currentUser.id]);
+    api.listExpenses(activeGroup.id).then((res) => setExpenses(res.expenses)).catch(() => {});
+  }, [activeGroup?.id, activeGroup?.memberIds.length, currentUser.id]);
 
   async function handleCreateGroup(e: FormEvent) {
     e.preventDefault();
     setError(null);
     try {
-      const res = await api.createGroup(token, {
+      const res = await api.createGroup({
         name: groupName,
         currency: groupCurrency,
-        memberIds: selectedMembers,
+        memberIds: [currentUser.id],
       });
       setGroupName("");
       onSelectGroup(res.group.id);
-      onMessage(`Group "${res.group.name}" created.`);
+      onMessage(`Group "${res.group.name}" created. Add teammates by email below.`);
       await onRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create group");
+    }
+  }
+
+  async function handleInviteByEmail(e: FormEvent) {
+    e.preventDefault();
+    if (!activeGroup) return;
+    setError(null);
+    try {
+      await api.addGroupMemberByEmail(activeGroup.id, inviteEmail);
+      setInviteEmail("");
+      onMessage("Member added to group.");
+      await onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not add member");
     }
   }
 
@@ -104,19 +121,19 @@ export function GroupsTab({
     });
 
     try {
-      await api.createExpense(token, activeGroup.id, {
+      await api.createExpense(activeGroup.id, {
         paidByUserId,
         description,
         amountMinor: majorToMinor(amount),
         currency: activeGroup.currency,
         categoryId,
         splitType,
-        expenseDate: new Date().toISOString().slice(0, 10),
+        expenseDate: todayLocalIso(),
         splitInputs,
       });
       setDescription("");
       onMessage(`Expense split using ${splitType} strategy.`);
-      const res = await api.listExpenses(token, activeGroup.id);
+      const res = await api.listExpenses(activeGroup.id);
       setExpenses(res.expenses);
       await onRefresh();
     } catch (err) {
@@ -176,22 +193,6 @@ export function GroupsTab({
             <option value="EUR">EUR</option>
             <option value="GBP">GBP</option>
           </select>
-          <div className="space-y-1">
-            <span className="text-xs font-medium text-slate-600">Members:</span>
-            {users.map((u) => (
-              <label key={u.id} className="flex items-center gap-2 text-sm text-slate-700">
-                <input
-                  type="checkbox"
-                  checked={selectedMembers.includes(u.id)}
-                  onChange={(e) => {
-                    if (e.target.checked) setSelectedMembers([...selectedMembers, u.id]);
-                    else setSelectedMembers(selectedMembers.filter((id) => id !== u.id));
-                  }}
-                />
-                {u.name}
-              </label>
-            ))}
-          </div>
           <button
             type="submit"
             className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg"
@@ -199,6 +200,29 @@ export function GroupsTab({
             Create Group
           </button>
         </form>
+
+        {activeGroup && (
+          <form onSubmit={handleInviteByEmail} className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+            <h3 className="font-semibold text-slate-900 flex items-center gap-2">
+              <UserPlus className="w-4 h-4 text-emerald-600" />
+              Add Member to {activeGroup.name}
+            </h3>
+            <input
+              type="email"
+              required
+              placeholder="Registered user's exact email"
+              value={inviteEmail}
+              onChange={(e) => setInviteEmail(e.target.value)}
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+            />
+            <button
+              type="submit"
+              className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg"
+            >
+              Add Member by Email
+            </button>
+          </form>
+        )}
       </div>
 
       <div className="lg:col-span-2 space-y-6">

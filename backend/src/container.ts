@@ -23,6 +23,7 @@ import type {
   IReminderRepository,
   ISettlementRepository,
   ISubscriptionRepository,
+  ITransactionRunner,
   IUserRepository,
 } from "./repositories/interfaces/index.js";
 import {
@@ -33,6 +34,7 @@ import {
   InMemoryReminderRepository,
   InMemorySettlementRepository,
   InMemorySubscriptionRepository,
+  InMemoryTransactionRunner,
   InMemoryUserRepository,
 } from "./repositories/memory/index.js";
 import {
@@ -43,6 +45,7 @@ import {
   SqliteReminderRepository,
   SqliteSettlementRepository,
   SqliteSubscriptionRepository,
+  SqliteTransactionRunner,
   SqliteUserRepository,
 } from "./repositories/sqlite/index.js";
 import {
@@ -78,13 +81,16 @@ export interface RepositoryBundle {
   settlements: ISettlementRepository;
   reminders: IReminderRepository;
   notifications: INotificationRepository;
+  txRunner: ITransactionRunner;
 }
 
 export interface AppContainer {
   app: Express;
   storageMode: StorageMode;
   repositories: RepositoryBundle;
-  eventAuditObserver: EventAuditObserver;
+  eventAuditObserver: EventAuditObserver | null;
+  cycleCalculator: BillingCycleCalculator;
+  authHelper: PasswordTokenHelper;
   services: {
     users: UserService;
     categories: CategoryService;
@@ -104,6 +110,12 @@ export interface ContainerOptions {
   storageMode?: StorageMode;
   dbPath?: string;
   tokenSecret?: string;
+  tokenTtlMs?: number;
+  enableDemoSeed?: boolean;
+  enableAuditObserver?: boolean;
+  allowedOrigins?: string[];
+  authRateLimitMax?: number;
+  isProduction?: boolean;
 }
 
 /**
@@ -115,6 +127,11 @@ export function createContainer(options: ContainerOptions = {}): AppContainer {
   const storageMode = options.storageMode ?? config.storageMode;
   const dbPath = options.dbPath ?? config.dbPath;
   const tokenSecret = options.tokenSecret ?? config.tokenSecret;
+  const tokenTtlMs = options.tokenTtlMs ?? config.tokenTtlMs;
+  const isProduction = options.isProduction ?? config.isProduction;
+  const enableDemoSeed = options.enableDemoSeed ?? config.enableDemoSeed;
+  const allowedOrigins = options.allowedOrigins ?? config.allowedOrigins;
+  const authRateLimitMax = options.authRateLimitMax ?? 20;
 
   // 1. Select concrete Data Access adapter (switching storage only changes this block!)
   let repositories: RepositoryBundle;
@@ -128,6 +145,7 @@ export function createContainer(options: ContainerOptions = {}): AppContainer {
       settlements: new InMemorySettlementRepository(),
       reminders: new InMemoryReminderRepository(),
       notifications: new InMemoryNotificationRepository(),
+      txRunner: new InMemoryTransactionRunner(),
     };
   } else {
     const db = DatabaseConnection.getInstance(dbPath).getDb();
@@ -140,22 +158,26 @@ export function createContainer(options: ContainerOptions = {}): AppContainer {
       settlements: new SqliteSettlementRepository(db),
       reminders: new SqliteReminderRepository(db),
       notifications: new SqliteNotificationRepository(db),
+      txRunner: new SqliteTransactionRunner(db),
     };
   }
 
   // 2. Wire Observer pattern (EventBus + concrete Observers)
   const eventBus = new DomainEventBus();
-  const eventAuditObserver = new EventAuditObserver();
   eventBus.subscribe(new RenewalReminderObserver(repositories.notifications));
   eventBus.subscribe(new BalanceChangeObserver(repositories.notifications));
-  eventBus.subscribe(eventAuditObserver);
+  let eventAuditObserver: EventAuditObserver | null = null;
+  if (options.enableAuditObserver) {
+    eventAuditObserver = new EventAuditObserver();
+    eventBus.subscribe(eventAuditObserver);
+  }
 
   // 3. Instantiate Factories, Validators & Domain Calculators
   const splitStrategyFactory = new SplitStrategyFactory();
   const subscriptionFactory = new SubscriptionFactory();
   const cycleCalculator = new BillingCycleCalculator();
   const debtSimplifier = new DebtSimplifier();
-  const authHelper = new PasswordTokenHelper(tokenSecret);
+  const authHelper = new PasswordTokenHelper(tokenSecret, tokenTtlMs);
 
   const userValidator = new UserValidator();
   const groupValidator = new GroupValidator();
@@ -203,6 +225,7 @@ export function createContainer(options: ContainerOptions = {}): AppContainer {
     repositories.subscriptions,
     repositories.groups,
     repositories.expenses,
+    repositories.txRunner,
     expenseService,
     cycleCalculator,
     eventBus,
@@ -233,21 +256,38 @@ export function createContainer(options: ContainerOptions = {}): AppContainer {
   );
 
   // 5. Wire thin Presentation Layer controllers & Express app
+  const allowCustomAsOfDate = !isProduction;
   const app = createApp(
     {
-      auth: new AuthController(userService, demoSeedService),
+      auth: new AuthController(userService, demoSeedService, cycleCalculator, {
+        isProduction,
+        tokenTtlMs,
+      }),
       subscriptions: new SubscriptionController(
         subscriptionService,
         sharedBillingService,
         categoryService,
+        cycleCalculator,
+        allowCustomAsOfDate,
       ),
-      groups: new GroupController(groupService),
+      groups: new GroupController(groupService, userService),
       expenses: new ExpenseController(expenseService),
       settlements: new SettlementController(settlementService),
-      reports: new ReportController(reportService, reminderService, notificationService),
+      reports: new ReportController(
+        reportService,
+        reminderService,
+        notificationService,
+        cycleCalculator,
+        allowCustomAsOfDate,
+      ),
     },
     userService,
-    storageMode,
+    {
+      storageMode,
+      enableDemoSeed,
+      allowedOrigins,
+      authRateLimitMax,
+    },
   );
 
   return {
@@ -255,6 +295,8 @@ export function createContainer(options: ContainerOptions = {}): AppContainer {
     storageMode,
     repositories,
     eventAuditObserver,
+    cycleCalculator,
+    authHelper,
     services: {
       users: userService,
       categories: categoryService,

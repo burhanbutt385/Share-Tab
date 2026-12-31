@@ -47,3 +47,7 @@ export interface IDomainEventBus {
   subscribe(observer: INotificationObserver): void;
   publish(event: DomainEvent): void;
 }
+
+export function formatMinorCurrency(amountMinor: number, currency: CurrencyCode): string {
+  return `${currency} ${(amountMinor / 100).toFixed(2)}`;
+}

@@ -1,4 +1,4 @@
-import { NotFoundError, Subscription, type CurrencyCode } from "../models/index.js";
+import { ForbiddenError, NotFoundError, Subscription, type CurrencyCode } from "../models/index.js";
 import type { SubscriptionFactory } from "../patterns/factories/index.js";
 import type {
   ICategoryRepository,
@@ -27,6 +27,9 @@ export class SubscriptionService {
 
   create(userId: string, payload: SubscriptionPayload): Subscription {
     const linkedGroup = payload.groupId ? this.groupRepo.findById(payload.groupId) : null;
+    if (linkedGroup && !linkedGroup.memberIds.includes(userId)) {
+      throw new ForbiddenError("You are not a member of the linked group");
+    }
     this.validator.validate(payload, linkedGroup);
     if (!this.categoryRepo.findById(payload.categoryId)) {
       throw new NotFoundError("Category not found");
@@ -67,6 +70,9 @@ export class SubscriptionService {
     };
 
     const linkedGroup = merged.groupId ? this.groupRepo.findById(merged.groupId) : null;
+    if (linkedGroup && !linkedGroup.memberIds.includes(userId)) {
+      throw new ForbiddenError("You are not a member of the linked group");
+    }
     this.validator.validate(merged, linkedGroup);
     if (!this.categoryRepo.findById(merged.categoryId)) {
       throw new NotFoundError("Category not found");

@@ -6,3 +6,4 @@ export * from "./SqliteExpenseRepository.js";
 export * from "./SqliteSettlementRepository.js";
 export * from "./SqliteReminderRepository.js";
 export * from "./SqliteNotificationRepository.js";
+export * from "./SqliteTransactionRunner.js";

@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { ConflictError, Group, NotFoundError, ValidationError } from "../models/index.js";
+import { ConflictError, ForbiddenError, Group, NotFoundError, ValidationError } from "../models/index.js";
 import type {
   IExpenseRepository,
   IGroupRepository,
   ISettlementRepository,
   IUserRepository,
 } from "../repositories/interfaces/index.js";
-import type { CreateGroupInput, GroupValidator } from "../validators/index.js";
+import { assertValidEmail, type CreateGroupInput, type GroupValidator } from "../validators/index.js";
 
 export class GroupService {
   constructor(
@@ -40,14 +40,12 @@ export class GroupService {
     return this.groupRepo.findByUserId(userId);
   }
 
-  getById(groupId: string): Group {
-    const group = this.groupRepo.findById(groupId);
-    if (!group) throw new NotFoundError("Group not found");
-    return group;
+  getById(groupId: string, requesterId: string): Group {
+    return this.requireMembership(groupId, requesterId);
   }
 
-  addMember(groupId: string, userId: string): Group {
-    const group = this.getById(groupId);
+  addMember(groupId: string, requesterId: string, userId: string): Group {
+    const group = this.requireMembership(groupId, requesterId);
     if (!this.userRepo.findById(userId)) {
       throw new NotFoundError("User not found");
     }
@@ -57,8 +55,21 @@ export class GroupService {
     return this.groupRepo.save(group);
   }
 
-  removeMember(groupId: string, userId: string): Group {
-    const group = this.getById(groupId);
+  addMemberByEmail(groupId: string, requesterId: string, email: string): Group {
+    const group = this.requireMembership(groupId, requesterId);
+    const normalized = assertValidEmail(email);
+    const target = this.userRepo.findByEmail(normalized);
+    if (!target) {
+      throw new NotFoundError("No user found with that email");
+    }
+    if (!group.memberIds.includes(target.id)) {
+      group.memberIds.push(target.id);
+    }
+    return this.groupRepo.save(group);
+  }
+
+  removeMember(groupId: string, requesterId: string, userId: string): Group {
+    const group = this.requireMembership(groupId, requesterId);
     if (!group.memberIds.includes(userId)) {
       throw new NotFoundError("User is not a member of this group");
     }
@@ -84,5 +95,14 @@ export class GroupService {
 
     group.memberIds = group.memberIds.filter((id) => id !== userId);
     return this.groupRepo.save(group);
+  }
+
+  private requireMembership(groupId: string, requesterId: string): Group {
+    const group = this.groupRepo.findById(groupId);
+    if (!group) throw new NotFoundError("Group not found");
+    if (!group.memberIds.includes(requesterId)) {
+      throw new ForbiddenError("You do not have access to this group");
+    }
+    return group;
   }
 }

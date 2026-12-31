@@ -3,7 +3,6 @@ import { api } from "../api/client";
 import { formatMoney, type DashboardReport, type NotificationItem, type Reminder } from "../types";
 
 interface ReportsTabProps {
-  token: string;
   report: DashboardReport | null;
   reminders: Reminder[];
   notifications: NotificationItem[];
@@ -11,19 +10,18 @@ interface ReportsTabProps {
 }
 
 export function ReportsTab({
-  token,
   report,
   reminders,
   notifications,
   onRefresh,
 }: ReportsTabProps) {
   async function ackReminder(id: string) {
-    await api.acknowledgeReminder(token, id);
+    await api.acknowledgeReminder(id);
     await onRefresh();
   }
 
   async function markRead(id: string) {
-    await api.markNotificationRead(token, id);
+    await api.markNotificationRead(id);
     await onRefresh();
   }
 

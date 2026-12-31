@@ -15,6 +15,11 @@ export function errorMiddleware(
     res.status(err.statusCode).json({ error: err.message });
     return;
   }
-  const message = err instanceof Error ? err.message : "Internal server error";
-  res.status(500).json({ error: message });
+  if (err instanceof SyntaxError && "status" in err && (err as { status?: number }).status === 400) {
+    res.status(400).json({ error: "Malformed JSON request body" });
+    return;
+  }
+  // Never leak raw internal/SQLite messages to HTTP clients
+  console.error("[API 500]", err);
+  res.status(500).json({ error: "Internal server error" });
 }

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Expense, NotFoundError } from "../models/index.js";
+import { Expense, ForbiddenError, NotFoundError } from "../models/index.js";
 import type { SplitStrategyFactory } from "../patterns/factories/index.js";
 import type { IDomainEventBus } from "../patterns/observers/index.js";
 import type {
@@ -19,9 +19,12 @@ export class ExpenseSplitService {
     private readonly eventBus: IDomainEventBus,
   ) {}
 
-  createExpense(payload: CreateExpensePayload): Expense {
+  createExpense(payload: CreateExpensePayload, requesterId: string): Expense {
     const group = this.groupRepo.findById(payload.groupId);
     if (!group) throw new NotFoundError("Group not found");
+    if (!group.memberIds.includes(requesterId)) {
+      throw new ForbiddenError("You do not have access to this group");
+    }
 
     this.validator.validate(payload, group);
     if (!this.categoryRepo.findById(payload.categoryId)) {
@@ -60,14 +63,22 @@ export class ExpenseSplitService {
     return saved;
   }
 
-  listForGroup(groupId: string): Expense[] {
-    if (!this.groupRepo.findById(groupId)) throw new NotFoundError("Group not found");
+  listForGroup(groupId: string, requesterId: string): Expense[] {
+    const group = this.groupRepo.findById(groupId);
+    if (!group) throw new NotFoundError("Group not found");
+    if (!group.memberIds.includes(requesterId)) {
+      throw new ForbiddenError("You do not have access to this group");
+    }
     return this.expenseRepo.findByGroupId(groupId);
   }
 
-  deleteExpense(expenseId: string): void {
+  deleteExpense(expenseId: string, requesterId: string): void {
     const existing = this.expenseRepo.findById(expenseId);
     if (!existing) throw new NotFoundError("Expense not found");
+    const group = this.groupRepo.findById(existing.groupId);
+    if (!group || !group.memberIds.includes(requesterId)) {
+      throw new ForbiddenError("You do not have access to delete this expense");
+    }
     this.expenseRepo.delete(expenseId);
   }
 }

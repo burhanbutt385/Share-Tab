@@ -5,6 +5,7 @@ import type {
   IGroupRepository,
   ISubscriptionRepository,
 } from "../repositories/interfaces/index.js";
+import { assertIsoDate } from "../validators/index.js";
 import type { BillingCycleCalculator } from "./BillingCycleCalculator.js";
 import type { SettlementService } from "./SettlementService.js";
 import type { SpendSummary } from "./SubscriptionService.js";
@@ -47,6 +48,7 @@ export class ReportService {
   ) {}
 
   getDashboardReport(userId: string, asOfDate: string, upcomingWindowDays = 30): DashboardReport {
+    assertIsoDate(asOfDate, "asOfDate");
     const categories = new Map(
       this.categoryRepo.findAllForUser(userId).map((c) => [c.id, c.name]),
     );
@@ -114,7 +116,7 @@ export class ReportService {
         }
       }
 
-      const bal = this.settlementService.getGroupBalances(group.id);
+      const bal = this.settlementService.getGroupBalances(group.id, userId);
       const mine = bal.netBalances.find((b) => b.userId === userId)?.netMinor ?? 0;
       outstandingBalances.push({
         groupId: group.id,

@@ -31,15 +31,16 @@ import type {
 type TabId = "dashboard" | "subscriptions" | "groups" | "balances" | "reports";
 
 export function App() {
-  const [token, setToken] = useState<string | null>(() => localStorage.getItem("sda_token"));
   const [user, setUser] = useState<PublicUser | null>(null);
+  const [checkingSession, setCheckingSession] = useState(true);
   const [storageMode, setStorageMode] = useState<string>("sqlite");
+  const [demoEnabled, setDemoEnabled] = useState<boolean>(true);
   const [tab, setTab] = useState<TabId>("dashboard");
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const [users, setUsers] = useState<PublicUser[]>([]);
+  const [members, setMembers] = useState<PublicUser[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [summaries, setSummaries] = useState<SpendSummary[]>([]);
@@ -54,60 +55,93 @@ export function App() {
   }, []);
 
   const refreshAll = useCallback(async () => {
-    if (!token) return;
     setBusy(true);
     try {
-      const [meRes, uRes, cRes, sRes, gRes, rRes, remRes, nRes, hRes] = await Promise.all([
-        api.me(token),
-        api.listUsers(token),
-        api.listCategories(token),
-        api.listSubscriptions(token),
-        api.listGroups(token),
-        api.getDashboardReport(token),
-        api.listReminders(token),
-        api.listNotifications(token),
+      const [meRes, cRes, sRes, gRes, rRes, remRes, nRes, hRes] = await Promise.all([
+        api.me(),
+        api.listCategories(),
+        api.listSubscriptions(),
+        api.listGroups(),
+        api.getDashboardReport(),
+        api.listReminders(),
+        api.listNotifications(),
         api.health(),
       ]);
       setUser(meRes.user);
-      setUsers(uRes.users);
       setCategories(cRes.categories);
       setSubscriptions(sRes.subscriptions);
       setSummaries(sRes.summaries);
       setGroups(gRes.groups);
+      setMembers(gRes.members);
       setReport(rRes);
       setReminders(remRes.reminders);
       setNotifications(nRes.notifications);
       setStorageMode(hRes.storageMode);
+      setDemoEnabled(hRes.demoEnabled);
       setSelectedGroupId((prev) => prev ?? gRes.groups[0]?.id ?? null);
     } catch {
-      localStorage.removeItem("sda_token");
-      setToken(null);
       setUser(null);
     } finally {
       setBusy(false);
     }
-  }, [token]);
+  }, []);
 
   useEffect(() => {
-    if (token) {
-      refreshAll();
-    }
-  }, [token, refreshAll]);
+    let active = true;
+    (async () => {
+      try {
+        const h = await api.health();
+        if (active) {
+          setStorageMode(h.storageMode);
+          setDemoEnabled(h.demoEnabled);
+        }
+      } catch {
+        // Ignore health probe failure on boot
+      }
+      try {
+        const me = await api.me();
+        if (active) {
+          setUser(me.user);
+          await refreshAll();
+        }
+      } catch {
+        if (active) setUser(null);
+      } finally {
+        if (active) setCheckingSession(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [refreshAll]);
 
-  function handleAuth(newToken: string, authedUser: PublicUser) {
-    localStorage.setItem("sda_token", newToken);
-    setToken(newToken);
+  async function handleAuth(authedUser: PublicUser) {
     setUser(authedUser);
+    await refreshAll();
   }
 
-  function handleLogout() {
-    localStorage.removeItem("sda_token");
-    setToken(null);
-    setUser(null);
+  async function handleLogout() {
+    try {
+      await api.logout();
+    } finally {
+      setUser(null);
+      setGroups([]);
+      setMembers([]);
+      setSubscriptions([]);
+      setReport(null);
+    }
   }
 
-  if (!token || !user) {
-    return <AuthScreen onAuthenticated={handleAuth} />;
+  if (checkingSession) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-500 text-sm">
+        Checking session...
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <AuthScreen demoEnabled={demoEnabled} onAuthenticated={handleAuth} />;
   }
 
   const unreadCount = notifications.filter((n) => !n.read).length;
@@ -194,12 +228,12 @@ export function App() {
             report={report}
             busy={busy}
             onProcessDue={async () => {
-              const res = await api.processDueSubscriptions(token);
+              const res = await api.processDueSubscriptions();
               showToast(`Processed due shared subscriptions: ${res.generatedExpenses.length} created.`);
               await refreshAll();
             }}
             onCheckReminders={async () => {
-              const res = await api.checkReminders(token);
+              const res = await api.checkReminders();
               showToast(`Checked renewal reminders: ${res.createdReminders.length} new.`);
               await refreshAll();
             }}
@@ -208,7 +242,6 @@ export function App() {
 
         {tab === "subscriptions" && (
           <SubscriptionsTab
-            token={token}
             currentUser={user}
             subscriptions={subscriptions}
             summaries={summaries}
@@ -221,9 +254,8 @@ export function App() {
 
         {tab === "groups" && (
           <GroupsTab
-            token={token}
             currentUser={user}
-            users={users}
+            members={members}
             groups={groups}
             categories={categories}
             selectedGroupId={selectedGroupId}
@@ -235,8 +267,7 @@ export function App() {
 
         {tab === "balances" && (
           <BalancesTab
-            token={token}
-            users={users}
+            members={members}
             groups={groups}
             selectedGroupId={selectedGroupId}
             onSelectGroup={setSelectedGroupId}
@@ -247,7 +278,6 @@ export function App() {
 
         {tab === "reports" && (
           <ReportsTab
-            token={token}
             report={report}
             reminders={reminders}
             notifications={notifications}

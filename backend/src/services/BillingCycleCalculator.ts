@@ -2,6 +2,15 @@ import { BillingCycle } from "../models/index.js";
 
 /** Pure date & cycle normalization utilities for recurring billing */
 export class BillingCycleCalculator {
+  /** Formats current date in local machine timezone (YYYY-MM-DD) instead of UTC */
+  todayLocalIso(now: Date = new Date()): string {
+    return new Intl.DateTimeFormat("en-CA", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(now);
+  }
+
   advanceDate(isoDate: string, cycle: BillingCycle): string {
     const [year, month, day] = isoDate.split("-").map(Number);
 

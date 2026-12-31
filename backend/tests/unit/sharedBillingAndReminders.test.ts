@@ -11,14 +11,14 @@ describe("Shared Subscriptions, Billing Cycle Rollover & Reminders", () => {
     expect(calc.advanceDate("2026-12-28", BillingCycle.WEEKLY)).toBe("2027-01-04");
   });
 
-  it("auto-generates shared subscription dues idempotently and notifies observers", () => {
-    const container = createContainer({ storageMode: "memory" });
-    const a = container.services.users.register({
+  it("auto-generates shared subscription dues idempotently and notifies observers", async () => {
+    const container = createContainer({ storageMode: "memory", enableAuditObserver: true });
+    const a = await container.services.users.register({
       name: "Alice",
       email: "a@test.local",
       password: "password123",
     });
-    const b = container.services.users.register({
+    const b = await container.services.users.register({
       name: "Bob",
       email: "b@test.local",
       password: "password123",
@@ -61,14 +61,14 @@ describe("Shared Subscriptions, Billing Cycle Rollover & Reminders", () => {
     expect(container.services.notifications.listForUser(b.user.id).length).toBeGreaterThan(0);
     expect(
       container.eventAuditObserver
-        .getHistory()
+        ?.getHistory()
         .some((h) => h.event.type === "SHARED_SUBSCRIPTION_BILLED"),
     ).toBe(true);
   });
 
-  it("generates renewal reminders within lead window and deduplicates per cycle", () => {
+  it("generates renewal reminders within lead window and deduplicates per cycle", async () => {
     const container = createContainer({ storageMode: "memory" });
-    const u = container.services.users.register({
+    const u = await container.services.users.register({
       name: "User",
       email: "u@test.local",
       password: "password123",

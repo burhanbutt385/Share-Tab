@@ -18,7 +18,7 @@ export class SqliteGroupRepository implements IGroupRepository {
   constructor(private readonly db: DatabaseSync) {}
 
   save(group: Group): Group {
-    this.db.exec("BEGIN");
+    this.db.exec("SAVEPOINT sp_save_group");
     try {
       this.db
         .prepare(
@@ -35,9 +35,10 @@ export class SqliteGroupRepository implements IGroupRepository {
       for (const memberId of group.memberIds) {
         insertMember.run(group.id, memberId);
       }
-      this.db.exec("COMMIT");
+      this.db.exec("RELEASE SAVEPOINT sp_save_group");
     } catch (err) {
-      this.db.exec("ROLLBACK");
+      this.db.exec("ROLLBACK TO SAVEPOINT sp_save_group");
+      this.db.exec("RELEASE SAVEPOINT sp_save_group");
       throw err;
     }
     return new Group(group);

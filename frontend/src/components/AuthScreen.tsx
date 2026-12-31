@@ -4,14 +4,15 @@ import { api } from "../api/client";
 import type { PublicUser } from "../types";
 
 interface AuthScreenProps {
-  onAuthenticated: (token: string, user: PublicUser) => void;
+  demoEnabled: boolean;
+  onAuthenticated: (user: PublicUser) => void;
 }
 
-export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
+export function AuthScreen({ demoEnabled, onAuthenticated }: AuthScreenProps) {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("burhan@demo.local");
-  const [password, setPassword] = useState("password123");
+  const [email, setEmail] = useState(demoEnabled ? "burhan@demo.local" : "");
+  const [password, setPassword] = useState(demoEnabled ? "password123" : "");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -24,7 +25,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
         mode === "register"
           ? await api.register({ name, email, password })
           : await api.login({ email, password });
-      onAuthenticated(res.token, res.user);
+      onAuthenticated(res.user);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authentication failed");
     } finally {
@@ -37,7 +38,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
     setLoading(true);
     try {
       const res = await api.seedDemo();
-      onAuthenticated(res.token, res.user);
+      onAuthenticated(res.user);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load demo data");
     } finally {
@@ -132,17 +133,19 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
           </button>
         </form>
 
-        <div className="mt-6 pt-6 border-t border-slate-200">
-          <button
-            type="button"
-            disabled={loading}
-            onClick={handleDemoSeed}
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-medium rounded-lg transition"
-          >
-            <Sparkles className="w-4 h-4" />
-            Load Viva Demo Workspace (Burhan, Ali &amp; Sara)
-          </button>
-        </div>
+        {demoEnabled && (
+          <div className="mt-6 pt-6 border-t border-slate-200">
+            <button
+              type="button"
+              disabled={loading}
+              onClick={handleDemoSeed}
+              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-medium rounded-lg transition"
+            >
+              <Sparkles className="w-4 h-4" />
+              Load Viva Demo Workspace (Burhan, Ali &amp; Sara)
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

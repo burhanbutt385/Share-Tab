@@ -14,6 +14,11 @@ export class SettlementValidator {
   validate(payload: CreateSettlementPayload, group: Group): void {
     assertPositiveInt(payload.amountMinor, "amountMinor");
     assertCurrency(payload.currency);
+    if (payload.currency !== group.currency) {
+      throw new ValidationError(
+        `Settlement currency (${payload.currency}) must match group currency (${group.currency})`,
+      );
+    }
     if (payload.fromUserId === payload.toUserId) {
       throw new ValidationError("Cannot record a settlement to yourself");
     }

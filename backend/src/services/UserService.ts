@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { ConflictError, NotFoundError, UnauthorizedError, User } from "../models/index.js";
 import type { IUserRepository } from "../repositories/interfaces/index.js";
-import type { LoginInput, RegisterInput, UserValidator } from "../validators/index.js";
+import { assertValidEmail, type LoginInput, type RegisterInput, type UserValidator } from "../validators/index.js";
 import type { PasswordTokenHelper } from "./PasswordTokenHelper.js";
 
 export interface PublicUser {
@@ -23,17 +23,18 @@ export class UserService {
     private readonly authHelper: PasswordTokenHelper,
   ) {}
 
-  register(input: RegisterInput): AuthResult {
+  async register(input: RegisterInput): Promise<AuthResult> {
     const clean = this.validator.validateRegister(input);
     if (this.userRepo.findByEmail(clean.email)) {
       throw new ConflictError("An account with this email already exists");
     }
 
+    const passwordHash = await this.authHelper.hashPassword(clean.password);
     const user = new User({
       id: randomUUID(),
       name: clean.name,
       email: clean.email,
-      passwordHash: this.authHelper.hashPassword(clean.password),
+      passwordHash,
       createdAt: new Date().toISOString(),
     });
     const saved = this.userRepo.save(user);
@@ -43,10 +44,11 @@ export class UserService {
     };
   }
 
-  login(input: LoginInput): AuthResult {
+  async login(input: LoginInput): Promise<AuthResult> {
     const clean = this.validator.validateLogin(input);
     const user = this.userRepo.findByEmail(clean.email);
-    if (!user || !this.authHelper.verifyPassword(clean.password, user.passwordHash)) {
+    const valid = user ? await this.authHelper.verifyPassword(clean.password, user.passwordHash) : false;
+    if (!user || !valid) {
       throw new UnauthorizedError("Invalid email or password");
     }
     return {
@@ -68,8 +70,20 @@ export class UserService {
     return this.toPublic(user);
   }
 
-  listAll(): PublicUser[] {
-    return this.userRepo.findAll().map((u) => this.toPublic(u));
+  lookupByEmail(email: string): PublicUser {
+    const normalized = assertValidEmail(email);
+    const user = this.userRepo.findByEmail(normalized);
+    if (!user) throw new NotFoundError("No user found with that email");
+    return this.toPublic(user);
+  }
+
+  getPublicByIds(ids: string[]): PublicUser[] {
+    const result: PublicUser[] = [];
+    for (const id of new Set(ids)) {
+      const found = this.userRepo.findById(id);
+      if (found) result.push(this.toPublic(found));
+    }
+    return result;
   }
 
   private toPublic(user: User): PublicUser {

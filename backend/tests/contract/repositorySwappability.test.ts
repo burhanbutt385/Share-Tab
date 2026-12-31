@@ -13,20 +13,20 @@ describe.each(["memory", "sqlite"] as const)(
       DatabaseConnection.resetForTests();
     });
 
-    it("executes full end-to-end subscription, split, simplification, settlement, and report flow identically", () => {
+    it("executes full end-to-end subscription, split, simplification, settlement, and report flow identically", async () => {
       const container = createContainer({ storageMode, dbPath: ":memory:" });
 
-      const burhan = container.services.users.register({
+      const burhan = await container.services.users.register({
         name: "Burhan",
         email: "burhan@swap.test",
         password: "password123",
       });
-      const ali = container.services.users.register({
+      const ali = await container.services.users.register({
         name: "Ali",
         email: "ali@swap.test",
         password: "password123",
       });
-      const sara = container.services.users.register({
+      const sara = await container.services.users.register({
         name: "Sara",
         email: "sara@swap.test",
         password: "password123",
@@ -39,46 +39,58 @@ describe.each(["memory", "sqlite"] as const)(
       });
 
       // Chain debt: Ali pays $100 for Burhan+Ali; Sara pays $100 for Ali+Sara
-      container.services.expenses.createExpense({
-        groupId: group.id,
-        paidByUserId: ali.user.id,
-        description: "Groceries",
-        amountMinor: 10_000,
-        currency: "USD",
-        categoryId: "cat-food",
-        splitType: SplitType.EQUAL,
-        expenseDate: "2026-12-31",
-        splitInputs: [{ userId: burhan.user.id }, { userId: ali.user.id }],
-      });
-      container.services.expenses.createExpense({
-        groupId: group.id,
-        paidByUserId: sara.user.id,
-        description: "WiFi",
-        amountMinor: 10_000,
-        currency: "USD",
-        categoryId: "cat-utilities",
-        splitType: SplitType.EQUAL,
-        expenseDate: "2026-12-31",
-        splitInputs: [{ userId: ali.user.id }, { userId: sara.user.id }],
-      });
+      container.services.expenses.createExpense(
+        {
+          groupId: group.id,
+          paidByUserId: ali.user.id,
+          description: "Groceries",
+          amountMinor: 10_000,
+          currency: "USD",
+          categoryId: "cat-food",
+          splitType: SplitType.EQUAL,
+          expenseDate: "2026-12-31",
+          splitInputs: [{ userId: burhan.user.id }, { userId: ali.user.id }],
+        },
+        ali.user.id,
+      );
+      container.services.expenses.createExpense(
+        {
+          groupId: group.id,
+          paidByUserId: sara.user.id,
+          description: "WiFi",
+          amountMinor: 10_000,
+          currency: "USD",
+          categoryId: "cat-utilities",
+          splitType: SplitType.EQUAL,
+          expenseDate: "2026-12-31",
+          splitInputs: [{ userId: ali.user.id }, { userId: sara.user.id }],
+        },
+        sara.user.id,
+      );
 
-      const beforeSettle = container.services.settlements.getGroupBalances(group.id);
+      const beforeSettle = container.services.settlements.getGroupBalances(
+        group.id,
+        burhan.user.id,
+      );
       expect(beforeSettle.rawDebts).toHaveLength(2);
       expect(beforeSettle.simplifiedDebts).toEqual([
         { fromUserId: burhan.user.id, toUserId: sara.user.id, amountMinor: 5000 },
       ]);
 
       // Settle simplified debt -> balances become zero
-      container.services.settlements.recordSettlement({
-        groupId: group.id,
-        fromUserId: burhan.user.id,
-        toUserId: sara.user.id,
-        amountMinor: 5000,
-        currency: "USD",
-        note: "Bank transfer",
-      });
+      container.services.settlements.recordSettlement(
+        {
+          groupId: group.id,
+          fromUserId: burhan.user.id,
+          toUserId: sara.user.id,
+          amountMinor: 5000,
+          currency: "USD",
+          note: "Bank transfer",
+        },
+        burhan.user.id,
+      );
 
-      const afterSettle = container.services.settlements.getGroupBalances(group.id);
+      const afterSettle = container.services.settlements.getGroupBalances(group.id, burhan.user.id);
       expect(afterSettle.simplifiedDebts).toEqual([]);
 
       // Add personal subscription and check dashboard report

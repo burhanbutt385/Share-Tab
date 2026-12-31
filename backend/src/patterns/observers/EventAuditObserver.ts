@@ -1,10 +1,15 @@
 import type { DomainEvent, INotificationObserver } from "./DomainEvent.js";
 
-/** Lightweight audit observer proving multiple independent observers can subscribe to the bus */
+/** Bounded ring-buffer audit observer (prevents unbounded RAM growth) */
 export class EventAuditObserver implements INotificationObserver {
   private readonly history: Array<{ event: DomainEvent; recordedAt: string }> = [];
 
+  constructor(private readonly maxEntries = 200) {}
+
   onEvent(event: DomainEvent): void {
+    if (this.history.length >= this.maxEntries) {
+      this.history.shift();
+    }
     this.history.push({ event, recordedAt: new Date().toISOString() });
   }
 

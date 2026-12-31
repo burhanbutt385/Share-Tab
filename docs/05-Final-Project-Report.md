@@ -61,9 +61,10 @@ Per `SDA Project Guidelines` (§1 & §3), all business validation was isolated i
 | `backend/tests/unit/sharedBillingAndReminders.test.ts` | Date rollover, idempotent shared dues, lead-time reminders, observers | 3 / 3 passed |
 | `backend/tests/unit/architectureBoundaries.test.ts` | Static import check enforcing 3-Tier layer isolation | 3 / 3 passed |
 | `backend/tests/contract/repositorySwappability.test.ts` | Full domain suite executed identically on `InMemory` and `SQLite` | 2 / 2 passed |
-| `backend/tests/integration/api.test.ts` | Full REST API workflow + HTTP error mapping via `supertest` | 1 / 1 passed |
-| `frontend/src/types.test.ts` & `AuthScreen.test.tsx` | Frontend currency utilities & Auth screen rendering | 3 / 3 passed |
-| Live Server Smoke Test (`node dist/main.js`) | Booted compiled API under both `STORAGE_MODE=memory` and `STORAGE_MODE=sqlite` | Passed |
+| `backend/tests/integration/api.test.ts` | Full REST API workflow + static React SPA serving via `supertest` | 1 / 1 passed |
+| `backend/tests/integration/security.test.ts` | IDOR (`403`), `HttpOnly` cookie & logout, expired tokens, currency mismatch, rate limit (`429`), security headers, prod secret check | 5 / 5 passed |
+| `frontend/src/types.test.ts` & `AuthScreen.test.tsx` | Frontend currency utilities & Auth screen demo toggle | 4 / 4 passed |
+| Live `.exe` Smoke Test (`Launch-SubSplit-Tracker.exe`) | Booted API + React UI under both `--sqlite` and `--memory` with Windows Job Object cleanup | Passed |
 | TypeScript & ESLint (`backend` + `frontend`) | Strict typecheck, lint, and production Vite/TSC builds | 0 errors |
 
 ---

@@ -11,8 +11,7 @@ import {
 } from "../types";
 
 interface BalancesTabProps {
-  token: string;
-  users: PublicUser[];
+  members: PublicUser[];
   groups: Group[];
   selectedGroupId: string | null;
   onSelectGroup: (groupId: string) => void;
@@ -21,8 +20,7 @@ interface BalancesTabProps {
 }
 
 export function BalancesTab({
-  token,
-  users,
+  members,
   groups,
   selectedGroupId,
   onSelectGroup,
@@ -34,12 +32,12 @@ export function BalancesTab({
   const [showSimplified, setShowSimplified] = useState(true);
 
   const activeGroup = groups.find((g) => g.id === selectedGroupId) ?? groups[0] ?? null;
-  const userNames = new Map(users.map((u) => [u.id, u.name]));
+  const userNames = new Map(members.map((u) => [u.id, u.name]));
 
   async function loadBalances(groupId: string) {
     const [bal, set] = await Promise.all([
-      api.getBalances(token, groupId),
-      api.listSettlements(token, groupId),
+      api.getBalances(groupId),
+      api.listSettlements(groupId),
     ]);
     setReport(bal);
     setSettlements(set.settlements);
@@ -49,11 +47,11 @@ export function BalancesTab({
     if (activeGroup) {
       loadBalances(activeGroup.id).catch(() => {});
     }
-  }, [activeGroup?.id, token]);
+  }, [activeGroup?.id]);
 
   async function handleSettle(t: SimplifiedTransfer) {
     if (!activeGroup || !report) return;
-    await api.recordSettlement(token, activeGroup.id, {
+    await api.recordSettlement(activeGroup.id, {
       fromUserId: t.fromUserId,
       toUserId: t.toUserId,
       amountMinor: t.amountMinor,

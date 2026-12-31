@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { Notification, NotificationType, type CurrencyCode } from "../../models/index.js";
+import { Notification, NotificationType } from "../../models/index.js";
 import type { INotificationRepository } from "../../repositories/interfaces/index.js";
-import type { DomainEvent, INotificationObserver } from "./DomainEvent.js";
-
-function formatMoney(amountMinor: number, currency: CurrencyCode): string {
-  return `${currency} ${(amountMinor / 100).toFixed(2)}`;
-}
+import {
+  formatMinorCurrency,
+  type DomainEvent,
+  type INotificationObserver,
+} from "./DomainEvent.js";
 
 /** Observer reacting to new shared expenses and recorded settlements */
 export class BalanceChangeObserver implements INotificationObserver {
@@ -21,14 +21,14 @@ export class BalanceChangeObserver implements INotificationObserver {
             id: randomUUID(),
             userId: participantId,
             type: NotificationType.EXPENSE_CREATED,
-            message: `New shared expense "${event.description}" (${formatMoney(event.amountMinor, event.currency)}) updated your group balance.`,
+            message: `New shared expense "${event.description}" (${formatMinorCurrency(event.amountMinor, event.currency)}) updated your group balance.`,
             read: false,
             createdAt: now,
           }),
         );
       }
     } else if (event.type === "SETTLEMENT_RECORDED") {
-      const money = formatMoney(event.amountMinor, event.currency);
+      const money = formatMinorCurrency(event.amountMinor, event.currency);
       this.notificationRepo.save(
         new Notification({
           id: randomUUID(),

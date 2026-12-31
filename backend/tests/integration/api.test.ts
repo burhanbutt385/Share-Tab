@@ -12,7 +12,7 @@ describe("REST API Integration (Presentation -> Service -> SQLite Repository)", 
 
     const health = await request(app).get("/api/health");
     expect(health.status).toBe(200);
-    expect(health.body).toEqual({ status: "ok", storageMode: "sqlite" });
+    expect(health.body).toEqual({ status: "ok", storageMode: "sqlite", demoEnabled: true });
 
     // Serves built React SPA bundle at root
     const rootHtml = await request(app).get("/");

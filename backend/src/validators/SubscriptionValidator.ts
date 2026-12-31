@@ -53,6 +53,11 @@ export class SubscriptionValidator {
       if (!linkedGroup) {
         throw new ValidationError("Linked group does not exist");
       }
+      if (payload.currency !== linkedGroup.currency) {
+        throw new ValidationError(
+          `Shared subscription currency (${payload.currency}) must match group currency (${linkedGroup.currency})`,
+        );
+      }
       if (!payload.payerUserId || !linkedGroup.memberIds.includes(payload.payerUserId)) {
         throw new ValidationError("payerUserId must be a member of the linked group");
       }
