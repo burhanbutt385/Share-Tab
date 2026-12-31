@@ -129,12 +129,17 @@ export class PostgresConnection implements IPgExecutor {
   private constructor(connectionString: string) {
     const isLocal =
       connectionString.includes("localhost") || connectionString.includes("127.0.0.1");
+    const hasSslMode = connectionString.includes("sslmode=");
     this.pool = new Pool({
       connectionString,
       max: 10,
       idleTimeoutMillis: 30_000,
-      connectionTimeoutMillis: 10_000,
-      ssl: isLocal ? undefined : { rejectUnauthorized: false },
+      connectionTimeoutMillis: 30_000,
+      ssl: isLocal || hasSslMode ? undefined : { rejectUnauthorized: true },
+    });
+    // Prevent unhandled 'error' events when Neon scales idle computes to zero
+    this.pool.on("error", (err) => {
+      console.error("[PostgresConnection] Idle pool client error:", err.message);
     });
   }
 
