@@ -1,0 +1,29 @@
+sequenceDiagram
+    actor User
+    participant UI as React UI
+    participant Ctrl as ExpenseController
+    participant Svc as ExpenseSplitService
+    participant Val as ExpenseValidator
+    participant Fac as SplitStrategyFactory
+    participant Strat as ISplitStrategy
+    participant Repo as IExpenseRepository
+    participant Bus as DomainEventBus
+    participant Obs as BalanceChangeObserver
+
+    User->>UI: Enter expense ($100, Equal, 3 members)
+    UI->>Ctrl: POST /api/groups/:id/expenses
+    Ctrl->>Svc: createExpense(dto)
+    Svc->>Val: validate(dto, group)
+    Val-->>Svc: valid
+    Svc->>Fac: getStrategy(dto.splitType)
+    Fac-->>Svc: EqualSplitStrategy
+    Svc->>Strat: calculate(10000, inputs)
+    Strat-->>Svc: [3334, 3333, 3333]
+    Svc->>Repo: save(expenseWithSplits)
+    Repo-->>Svc: savedExpense
+    Svc->>Bus: publish(EXPENSE_CREATED)
+    Bus->>Obs: onEvent(EXPENSE_CREATED)
+    Obs-->>Bus: notifications saved
+    Svc-->>Ctrl: savedExpense
+    Ctrl-->>UI: 201 Created (JSON)
+    UI-->>User: Updated expense list & balances

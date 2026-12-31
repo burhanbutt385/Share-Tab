@@ -1,0 +1,34 @@
+sequenceDiagram
+    actor Member
+    participant UI as React UI
+    participant Ctrl as SettlementController
+    participant Svc as SettlementService
+    participant ExpRepo as IExpenseRepository
+    participant SetRepo as ISettlementRepository
+    participant Simp as DebtSimplifier
+    participant Bus as DomainEventBus
+    participant Obs as BalanceChangeObserver
+
+    Member->>UI: Open Group Balances -> Simplify Debts
+    UI->>Ctrl: GET /api/groups/:id/balances
+    Ctrl->>Svc: getGroupBalances(groupId)
+    Svc->>ExpRepo: findByGroupId(groupId)
+    ExpRepo-->>Svc: expenses[]
+    Svc->>SetRepo: findByGroupId(groupId)
+    SetRepo-->>Svc: settlements[]
+    Svc->>Simp: simplify(netBalances)
+    Simp-->>Svc: simplifiedTransfers[]
+    Svc-->>Ctrl: { netBalances, simplifiedTransfers }
+    Ctrl-->>UI: 200 OK
+    UI-->>Member: Show "A pays C $50"
+
+    Member->>UI: Click "Record Settlement"
+    UI->>Ctrl: POST /api/groups/:id/settlements
+    Ctrl->>Svc: recordSettlement(dto)
+    Svc->>SetRepo: save(settlement)
+    SetRepo-->>Svc: savedSettlement
+    Svc->>Bus: publish(SETTLEMENT_RECORDED)
+    Bus->>Obs: onEvent(SETTLEMENT_RECORDED)
+    Svc-->>Ctrl: savedSettlement
+    Ctrl-->>UI: 201 Created
+    UI-->>Member: Balances updated to $0

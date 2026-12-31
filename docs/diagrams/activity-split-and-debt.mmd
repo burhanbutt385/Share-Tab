@@ -1,0 +1,18 @@
+flowchart TD
+    Start(["Receive Expense Input"]) --> Validate["Validate group membership, positive amountMinor, participants"]
+    Validate -->|Invalid| Reject(["Throw ValidationError 400"])
+    Validate -->|Valid| Factory["SplitStrategyFactory.getStrategy(splitType)"]
+    Factory --> Branch{"SplitType?"}
+    Branch -->|EQUAL| Eq["EqualSplitStrategy: floor(total/n) + distribute remainder cents"]
+    Branch -->|PERCENTAGE| Pct["PercentageSplitStrategy: validate sum=10000 bps + Largest Remainder"]
+    Branch -->|EXACT| Ex["ExactSplitStrategy: validate sum(exact)=total"]
+    Branch -->|SHARES| Sh["ShareSplitStrategy: proportional weights + Largest Remainder"]
+    Eq --> CheckSum{"sum(splits) == totalMinor?"}
+    Pct --> CheckSum
+    Ex --> CheckSum
+    Sh --> CheckSum
+    CheckSum -->|No| Reject
+    CheckSum -->|Yes| Save["Save Expense + Splits via IExpenseRepository"]
+    Save --> Emit["Publish EXPENSE_CREATED to DomainEventBus"]
+    Emit --> Simplify["DebtSimplifier: Net Balances -> Match Max Debtor & Max Creditor"]
+    Simplify --> Done(["Return Saved Expense & Updated Balances"])

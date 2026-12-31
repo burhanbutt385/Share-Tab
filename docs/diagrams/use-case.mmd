@@ -1,0 +1,38 @@
+flowchart LR
+    User(["User / Individual"])
+    Member(["Group Member"])
+    Scheduler(["Billing & Reminder Scheduler"])
+
+    subgraph System["Personal Subscription & Bill Splitter Tracker"]
+        UC_Auth(["Authenticate / Register"])
+        UC_Sub(["Manage Subscriptions"])
+        UC_Shared(["Link Shared Subscription to Group"])
+        UC_Group(["Manage Groups & Members"])
+        UC_Exp(["Add Shared Expense"])
+        UC_Split(["Calculate Split via Strategy"])
+        UC_Bal(["View Balances"])
+        UC_Simp(["Simplify Debts"])
+        UC_Settle(["Record Settlement"])
+        UC_AutoDue(["Generate Shared Subscription Dues"])
+        UC_Rem(["Trigger Renewal Reminders"])
+        UC_Rep(["View Spending & Balance Reports"])
+    end
+
+    User --- UC_Auth
+    User --- UC_Sub
+    User --- UC_Group
+    User --- UC_Rep
+
+    Member --- UC_Exp
+    Member --- UC_Bal
+    Member --- UC_Settle
+
+    Scheduler --- UC_AutoDue
+    Scheduler --- UC_Rem
+
+    UC_Sub -. "«include»" .-> UC_Auth
+    UC_Exp -. "«include»" .-> UC_Auth
+    UC_Exp -. "«include»" .-> UC_Split
+    UC_AutoDue -. "«include»" .-> UC_Split
+    UC_Shared -. "«extend»" .-> UC_Sub
+    UC_Simp -. "«extend»" .-> UC_Bal

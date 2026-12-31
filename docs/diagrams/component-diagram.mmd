@@ -1,0 +1,35 @@
+flowchart TD
+    subgraph Presentation["Presentation Layer"]
+        React["React SPA (Vite + Tailwind)"]
+        Express["Express REST Controllers & Middleware"]
+    end
+
+    subgraph Business["Business Logic Layer"]
+        Validators["Validators Component"]
+        Services["Core Services Component"]
+        Strategies["Split Strategies & Factories Component"]
+        Debt["Debt Simplifier & Billing Calculator"]
+        Events["DomainEventBus & Observers"]
+    end
+
+    subgraph Data["Data Access Layer"]
+        Interfaces["I*Repository Interfaces"]
+        Sqlite["Sqlite*Repository Adapter + DatabaseConnection (Singleton)"]
+        Memory["InMemory*Repository Adapter"]
+    end
+
+    Root["Composition Root (container.ts + AppConfig Singleton)"]
+
+    React -- "HTTP / JSON" --> Express
+    Express -- "Service calls" --> Services
+    Services --> Validators
+    Services --> Strategies
+    Services --> Debt
+    Services --> Events
+    Services -- "I*Repository" --> Interfaces
+    Interfaces -. "implements" .-> Sqlite
+    Interfaces -. "implements" .-> Memory
+    Root -. "wires DI" .-> Express
+    Root -. "wires DI" .-> Services
+    Root -. "selects adapter" .-> Sqlite
+    Root -. "selects adapter" .-> Memory

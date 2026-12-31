@@ -1,0 +1,28 @@
+sequenceDiagram
+    actor Trigger as Scheduler / User Action
+    participant Billing as SharedSubscriptionBillingService
+    participant SubRepo as ISubscriptionRepository
+    participant ExpRepo as IExpenseRepository
+    participant ExpSvc as ExpenseSplitService
+    participant Calc as BillingCycleCalculator
+    participant Bus as DomainEventBus
+    participant Obs as RenewalReminderObserver
+
+    Trigger->>Billing: processDueSubscriptions(asOfDate)
+    Billing->>SubRepo: findDueShared(asOfDate)
+    SubRepo-->>Billing: dueSharedSubscriptions[]
+    loop For each due subscription
+        Billing->>ExpRepo: findByBillingKey(sub.id, sub.nextDueDate)
+        alt Not yet billed for this cycle
+            Billing->>ExpSvc: createExpense(linkedGroupExpense)
+            ExpSvc-->>Billing: generatedExpense
+            Billing->>Calc: nextDate(sub.nextDueDate, sub.billingCycle)
+            Calc-->>Billing: newNextDueDate
+            Billing->>SubRepo: save(updatedSub)
+            Billing->>Bus: publish(SHARED_SUBSCRIPTION_BILLED)
+            Bus->>Obs: onEvent(SHARED_SUBSCRIPTION_BILLED)
+        else Already billed (idempotent skip)
+            Billing->>Billing: Skip duplicate cycle
+        end
+    end
+    Billing-->>Trigger: generatedExpenses[]

@@ -1,0 +1,231 @@
+classDiagram
+    direction TB
+
+    class User {
+        +string id
+        +string name
+        +string email
+        +string passwordHash
+        +string createdAt
+    }
+
+    class Category {
+        +string id
+        +string name
+        +string icon
+        +string? userId
+    }
+
+    class Group {
+        +string id
+        +string name
+        +string currency
+        +string createdBy
+        +string[] memberIds
+        +string createdAt
+    }
+
+    class Subscription {
+        +string id
+        +string userId
+        +string name
+        +number amountMinor
+        +string currency
+        +BillingCycle billingCycle
+        +string nextDueDate
+        +string categoryId
+        +number reminderDaysBefore
+        +boolean active
+        +string? groupId
+        +string? payerUserId
+        +SplitType? splitType
+        +SplitInput[]? splitInputs
+    }
+
+    class Expense {
+        +string id
+        +string groupId
+        +string paidByUserId
+        +string description
+        +number amountMinor
+        +string currency
+        +string categoryId
+        +SplitType splitType
+        +string expenseDate
+        +string? subscriptionId
+        +string? billingPeriodKey
+        +Split[] splits
+    }
+
+    class Split {
+        +string userId
+        +number amountMinor
+    }
+
+    class Settlement {
+        +string id
+        +string groupId
+        +string fromUserId
+        +string toUserId
+        +number amountMinor
+        +string currency
+        +string settledAt
+        +string? note
+    }
+
+    class Reminder {
+        +string id
+        +string subscriptionId
+        +string userId
+        +string dueDate
+        +string message
+        +boolean acknowledged
+    }
+
+    class Notification {
+        +string id
+        +string userId
+        +string type
+        +string message
+        +boolean read
+        +string createdAt
+    }
+
+    class ISplitStrategy {
+        <<interface>>
+        +calculate(totalMinor: number, inputs: SplitInput[]) Split[]
+    }
+    class EqualSplitStrategy {
+        +calculate(totalMinor: number, inputs: SplitInput[]) Split[]
+    }
+    class PercentageSplitStrategy {
+        +calculate(totalMinor: number, inputs: SplitInput[]) Split[]
+    }
+    class ExactSplitStrategy {
+        +calculate(totalMinor: number, inputs: SplitInput[]) Split[]
+    }
+    class ShareSplitStrategy {
+        +calculate(totalMinor: number, inputs: SplitInput[]) Split[]
+    }
+
+    class SplitStrategyFactory {
+        +getStrategy(type: SplitType) ISplitStrategy
+    }
+    class SubscriptionFactory {
+        +create(input: CreateSubscriptionInput) Subscription
+    }
+
+    class IDomainEventBus {
+        <<interface>>
+        +subscribe(observer: INotificationObserver) void
+        +publish(event: DomainEvent) void
+    }
+    class DomainEventBus {
+        -INotificationObserver[] observers
+        +subscribe(observer: INotificationObserver) void
+        +publish(event: DomainEvent) void
+    }
+    class INotificationObserver {
+        <<interface>>
+        +onEvent(event: DomainEvent) void
+    }
+    class RenewalReminderObserver {
+        +onEvent(event: DomainEvent) void
+    }
+    class BalanceChangeObserver {
+        +onEvent(event: DomainEvent) void
+    }
+    class InAppNotificationObserver {
+        +onEvent(event: DomainEvent) void
+    }
+
+    class ISubscriptionRepository {
+        <<interface>>
+        +save(sub: Subscription) Subscription
+        +findById(id: string) Subscription?
+        +findByUserId(userId: string) Subscription[]
+        +findDueShared(asOfDate: string) Subscription[]
+        +delete(id: string) void
+    }
+    class IExpenseRepository {
+        <<interface>>
+        +save(exp: Expense) Expense
+        +findByGroupId(groupId: string) Expense[]
+        +findByBillingKey(subId: string, key: string) Expense?
+    }
+    class SqliteSubscriptionRepository
+    class InMemorySubscriptionRepository
+    class DatabaseConnection {
+        <<singleton>>
+        -static DatabaseConnection instance
+        +static getInstance(dbPath: string) DatabaseConnection
+        +getDb() DatabaseSync
+    }
+    class AppConfig {
+        <<singleton>>
+        -static AppConfig instance
+        +static getInstance() AppConfig
+    }
+
+    class SubscriptionService {
+        -ISubscriptionRepository repo
+        -SubscriptionValidator validator
+        -SubscriptionFactory factory
+        +create(input) Subscription
+        +update(id, input) Subscription
+        +remove(id) void
+    }
+    class ExpenseSplitService {
+        -IExpenseRepository expenseRepo
+        -IGroupRepository groupRepo
+        -ExpenseValidator validator
+        -SplitStrategyFactory strategyFactory
+        -IDomainEventBus eventBus
+        +createExpense(input) Expense
+    }
+    class SettlementService {
+        -ISettlementRepository settlementRepo
+        -IExpenseRepository expenseRepo
+        -IGroupRepository groupRepo
+        -DebtSimplifier simplifier
+        -IDomainEventBus eventBus
+        +getGroupBalances(groupId) BalanceSummary
+        +recordSettlement(input) Settlement
+    }
+    class SharedSubscriptionBillingService {
+        -ISubscriptionRepository subRepo
+        -ExpenseSplitService expenseService
+        -BillingCycleCalculator calculator
+        -IDomainEventBus eventBus
+        +processDueSubscriptions(asOfDate) Expense[]
+    }
+
+    Expense *-- Split : composition
+    Group o-- User : aggregation
+    Subscription --> Category : references
+    Subscription ..> Group : optional shared link
+    Reminder --> Subscription : tracks
+
+    ISplitStrategy <|.. EqualSplitStrategy
+    ISplitStrategy <|.. PercentageSplitStrategy
+    ISplitStrategy <|.. ExactSplitStrategy
+    ISplitStrategy <|.. ShareSplitStrategy
+    SplitStrategyFactory ..> ISplitStrategy : creates
+
+    IDomainEventBus <|.. DomainEventBus
+    DomainEventBus o-- INotificationObserver : notifies
+    INotificationObserver <|.. RenewalReminderObserver
+    INotificationObserver <|.. BalanceChangeObserver
+    INotificationObserver <|.. InAppNotificationObserver
+
+    ISubscriptionRepository <|.. SqliteSubscriptionRepository
+    ISubscriptionRepository <|.. InMemorySubscriptionRepository
+    SqliteSubscriptionRepository --> DatabaseConnection : uses
+
+    SubscriptionService --> ISubscriptionRepository : depends on
+    SubscriptionService --> SubscriptionFactory : uses
+    ExpenseSplitService --> IExpenseRepository : depends on
+    ExpenseSplitService --> SplitStrategyFactory : uses
+    ExpenseSplitService --> IDomainEventBus : publishes
+    SharedSubscriptionBillingService --> ExpenseSplitService : delegates
+    SettlementService --> IDomainEventBus : publishes
